@@ -23,7 +23,7 @@ import {
   today,
   whole,
 } from './helpers.js';
-import { PARTS, partsText, startFoodPhoto } from './food-photo.js';
+import { closePhoto, PARTS, partsText, startFoodPhoto } from './food-photo.js';
 import { drawLibrary, openExercise, startLibrary } from './library.js';
 import { NEWS } from './news.js';
 import {
@@ -2140,6 +2140,7 @@ $('golive').onclick = () => openLive(draft.items.map((e) => guideFor(e.n)?.form)
 function show() {
   const v = view();
   if (v !== 'form') resetForm();
+  if (v !== 'food') closePhoto();
   for (const i of VIEWS) $(i).hidden = i !== v;
   document.querySelector('nav').hidden = !me;
   document.querySelectorAll('nav a').forEach((a) =>

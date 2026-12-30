@@ -48,13 +48,13 @@ const ANSWER = {
 };
 
 const MESSAGES = {
-  offline: 'Food photos need internet. You can still type your food in below.',
+  offline: 'Food photos need internet. You can still type your food in.',
   key: 'Google did not accept your key. Check it in Settings, Food photos.',
   limit: 'Your Google limit is used up for now. Try again later, or type your food in.',
   busy: 'Google is busy. Try again in a minute.',
   slow: 'That took too long. Try again.',
   photo: 'That photo could not be opened. Try another one.',
-  unread: 'Google could not read that photo. Try a clearer one from above.',
+  unread: 'Google could not read that photo. Take a clearer one from above.',
 };
 const problem = (kind) => Object.assign(new Error(kind), { kind });
 
@@ -143,22 +143,25 @@ async function askGoogle(photo, words, key, signal) {
   throw last;
 }
 
-// Drawing the photo again makes it small and leaves out the place and time stored in it.
-async function shrink(file) {
+// Drawing the picture again makes it small and leaves out the place and time stored in a photo.
+function toJpeg(picture, width, height) {
+  const scale = Math.min(1, LONGEST / Math.max(width, height));
+  const [canvas, c] = newCanvas(
+    Math.max(1, Math.round(width * scale)),
+    Math.max(1, Math.round(height * scale)),
+  );
+  c.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const data = canvas.toDataURL('image/jpeg', .85);
+  if (!width || !data.startsWith('data:image/jpeg')) throw problem('photo');
+  return data;
+}
+async function fromFile(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, LONGEST / Math.max(img.naturalWidth, img.naturalHeight));
-    const [canvas, c] = newCanvas(
-      Math.max(1, Math.round(img.naturalWidth * scale)),
-      Math.max(1, Math.round(img.naturalHeight * scale)),
-    );
-    c.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL('image/jpeg', .85);
-    if (!data.startsWith('data:image/jpeg')) throw problem('photo');
-    return data;
+    return toJpeg(img, img.naturalWidth, img.naturalHeight);
   } catch {
     throw problem('photo');
   } finally {
@@ -166,8 +169,32 @@ async function shrink(file) {
   }
 }
 
-// ===== The Food screen =====
-let photo = '', found = [], running = null;
+// ===== The full-screen food camera =====
+const CAMERA_PROBLEMS = {
+  NotAllowedError:
+    'Raj Mode is not allowed to use the camera. Allow it in your phone settings, or tap Choose a photo.',
+  NotFoundError: 'No camera was found. Tap Choose a photo.',
+  NotReadableError: 'Another app is using the camera. Close it, then tap New photo.',
+};
+let photo = '', found = [];
+let camera = null, // the open camera
+  running = null, // the check going on now
+  visit = 0; // goes up when the camera is opened or closed, so a late answer is dropped
+
+const tell = (words) => $('pstat').textContent = words;
+// what can be tapped: 'wait' for the camera, 'aim', 'check', or 'done'
+function step(now) {
+  $('pshoot').hidden = now !== 'aim' && now !== 'wait';
+  $('pshoot').disabled = now === 'wait';
+  $('pstop').hidden = now !== 'check';
+  $('pnext').hidden = now !== 'done';
+  $('pagain').hidden = !photo;
+  $('pvid').hidden = !!photo;
+  $('pimg').hidden = !photo;
+  if (photo) $('pimg').src = photo;
+  else $('pimg').removeAttribute('src');
+  drawFound();
+}
 
 // numbers for the weight now in the box
 const scaled = (item) => {
@@ -181,8 +208,7 @@ function drawTotal() {
   const total = Object.fromEntries(
     PARTS.map((part) => [part, found.reduce((sum, item) => sum + scaled(item)[part], 0)]),
   );
-  $('ptotal').textContent = found.length ? 'Together: ' + partsText(total) + '.' : '';
-  $('padd').hidden = !found.length;
+  $('ptotal').textContent = 'Together: ' + partsText(total) + '.';
 }
 function drawFound() {
   $('pfound').innerHTML = found.map((item, i) =>
@@ -194,24 +220,101 @@ function drawFound() {
         : ''
     }<p data-n="${i}">${partsText(scaled(item))}</p></div>`
   ).join('');
+  $('psheet').hidden = $('padd').hidden = !found.length;
   drawTotal();
 }
-const busy = (on) => {
-  $('pstop').hidden = !on;
-  $('ptake').disabled = $('ppick').disabled = on;
-  $('pbuttons').classList.toggle('off', on);
-  $('pagain').hidden = on || !photo;
-};
-function clear() {
+
+function stopCamera() {
+  camera?.getTracks().forEach((track) => track.stop());
+  camera = $('pvid').srcObject = null;
+}
+function reset() {
+  visit++;
   running?.abort();
   running = null;
+  stopCamera();
   photo = '';
   found = [];
-  $('pwords').value = $('pstat').textContent = $('pnote').textContent = '';
-  $('pimg').hidden = true;
-  $('pimg').removeAttribute('src');
-  busy(false);
-  drawFound();
+}
+function uncover() {
+  if ($('plate').hidden) {
+    $('pwords').value = '';
+    $('plate').hidden = false;
+    document.body.classList.add('filming');
+    $('pclose').focus();
+  }
+}
+export function closePhoto() {
+  if ($('plate').hidden) return;
+  reset();
+  tell('');
+  step('done');
+  $('plate').hidden = true;
+  document.body.classList.remove('filming');
+}
+function leave() {
+  if (found.length && !confirm('Close without adding this food?')) return;
+  closePhoto();
+  $('psnap').focus();
+}
+
+async function openCamera() {
+  reset();
+  const mine = visit;
+  uncover();
+  step('wait');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    tell('This browser cannot use the camera here. Tap Choose a photo.');
+    return step('done');
+  }
+  tell('Allow the camera if your phone asks.');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+    });
+    if (mine !== visit) return stream.getTracks().forEach((track) => track.stop());
+    camera = stream;
+    $('pvid').srcObject = stream;
+    await $('pvid').play();
+    if (mine !== visit) return;
+    tell('Fit the whole plate in, a little from above.');
+    step('aim');
+  } catch (error) {
+    if (mine !== visit) return;
+    stopCamera();
+    tell(CAMERA_PROBLEMS[error?.name] ?? 'The camera could not start. Tap New photo, or Choose a photo.');
+    step('done');
+  }
+}
+
+function shoot() {
+  const video = $('pvid');
+  try {
+    photo = toJpeg(video, video.videoWidth, video.videoHeight);
+  } catch {
+    return tell('The camera is not ready yet. Try again.');
+  }
+  stopCamera();
+  return check();
+}
+
+async function pick(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const before = visit;
+  let next;
+  try {
+    next = await fromFile(file);
+  } catch {
+    return $('plate').hidden ? say(MESSAGES.photo) : tell(MESSAGES.photo);
+  }
+  if (before !== visit) return;
+  reset();
+  uncover();
+  photo = next;
+  await check();
 }
 
 async function check() {
@@ -221,51 +324,31 @@ async function check() {
     slow = true;
     mine.abort();
   }, WAIT);
-  busy(true);
   found = [];
-  $('pnote').textContent = '';
-  drawFound();
-  $('pstat').textContent = 'Looking at your food. This takes a few seconds.';
+  step('check');
+  tell('Looking at your food. This takes a few seconds.');
   try {
     const words = whole($('pwords').value).trim();
     const answer = await askGoogle(photo.split(',')[1], words, store.get('ai', ''), mine.signal);
     if (running !== mine) return;
     found = answer.items.map((item) => ({ ...item, now: item.grams }));
-    $('pstat').textContent = found.length
-      ? 'A good guess, not exact. Correct the weights, then add.'
-      : 'No food found in that photo. Try again from above, in good light.';
-    $('pnote').textContent = answer.unsure && found.length ? 'Least sure about: ' + answer.unsure : '';
-    drawFound();
+    $('pnote').textContent = answer.unsure ? 'Least sure about: ' + answer.unsure : '';
+    tell(
+      found.length
+        ? 'A good guess, not exact. Correct the weights, then add.'
+        : 'No food found. Take a new photo from above, in good light.',
+    );
   } catch (e) {
     if (running !== mine) return;
-    $('pstat').textContent = slow
-      ? MESSAGES.slow
-      : mine.signal.aborted
-      ? 'Stopped.'
-      : MESSAGES[e.kind] ?? MESSAGES.unread;
+    tell(slow ? MESSAGES.slow : mine.signal.aborted ? 'Stopped.' : MESSAGES[e.kind] ?? MESSAGES.unread);
   } finally {
     clearTimeout(timer);
     if (running === mine) {
       running = null;
-      busy(false);
+      step('done');
+      $('psheet').scrollTop = 0;
     }
   }
-}
-
-async function open(event) {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  let next;
-  try {
-    next = await shrink(file);
-  } catch {
-    return say(MESSAGES.photo);
-  }
-  photo = next;
-  $('pimg').src = photo;
-  $('pimg').hidden = false;
-  await check();
 }
 
 // ===== The key, in Settings =====
@@ -304,9 +387,22 @@ async function saveKey() {
 
 // add(foods) saves them and returns false when it could not
 export function startFoodPhoto({ add }) {
-  $('ptake').onchange = $('ppick').onchange = open;
+  $('psnap').onclick = $('pnew').onclick = openCamera;
+  $('ppick').onchange = $('ppick2').onchange = pick;
+  $('pshoot').onclick = shoot;
   $('pagain').onclick = check;
   $('pstop').onclick = () => running?.abort();
+  $('pclose').onclick = leave;
+  addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('plate').hidden) leave();
+  });
+  // a phone cuts the camera when the app is left, so close it properly
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !camera) return;
+    reset();
+    tell('The camera stopped because you left Raj Mode. Tap New photo.');
+    step('done');
+  });
   $('pfound').oninput = (event) => {
     const i = event.target.dataset.i, item = found[i];
     if (!item) return;
@@ -318,6 +414,7 @@ export function startFoodPhoto({ add }) {
     if (!event.target.matches('button')) return;
     found.splice(event.target.dataset.i, 1);
     drawFound();
+    if (!found.length) tell('Nothing left to add. Tap New photo.');
   };
   $('padd').onclick = () => {
     const eaten = found.filter((item) => !item.grams || item.now);
@@ -326,12 +423,11 @@ export function startFoodPhoto({ add }) {
       const size = item.now === item.grams ? item.amount : item.now + ' g';
       return { t: item.name + (size && ', ' + size), ...scaled(item) };
     });
-    if (add(foods)) clear();
+    if (add(foods)) closePhoto();
   };
   $('aisave').onclick = saveKey;
   $('airemove').onclick = () => {
     localStorage.removeItem('gc-ai');
-    clear();
     drawKey();
     say('Key removed. Food photos are off.');
   };

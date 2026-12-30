@@ -170,29 +170,12 @@
 
       <section id="food" hidden>
         <h1>Food</h1>
-        <div id="snap" hidden>
-          <label>
-            Anything the photo cannot show
-            <input id="pwords" maxlength="200" placeholder="Optional, e.g. 2 dosa, 1 tsp ghee">
+        <div class="row" id="snap" hidden>
+          <button class="go" id="psnap">Take a photo</button>
+          <label class="file">
+            Choose a photo
+            <input type="file" id="ppick" accept="image/*">
           </label>
-          <div class="row" id="pbuttons">
-            <label class="file main">
-              Take a photo
-              <input type="file" id="ptake" accept="image/*" capture="environment">
-            </label>
-            <label class="file">
-              Choose a photo
-              <input type="file" id="ppick" accept="image/*">
-            </label>
-          </div>
-          <img id="pimg" alt="Your food photo" hidden>
-          <p id="pstat" role="status"></p>
-          <button id="pstop" hidden>Stop</button>
-          <div id="pfound"></div>
-          <p id="pnote"></p>
-          <p id="ptotal"></p>
-          <button class="go" id="padd" hidden>Add all to this day</button>
-          <button id="pagain" hidden>Check this photo again</button>
         </div>
         <img id="fshot" alt="Your food card">
         <div class="row">
@@ -461,7 +444,34 @@
         </div>
       </section>
     </main>
-    <div id="live" role="dialog" aria-modal="true" aria-label="Live form check" hidden>
+    <div class="over" id="plate" role="dialog" aria-modal="true" aria-label="Food photo" hidden>
+      <div class="bar">
+        <label class="file">
+          Choose a photo
+          <input type="file" id="ppick2" accept="image/*">
+        </label>
+        <button id="pclose">Close</button>
+      </div>
+      <div class="stage">
+        <video id="pvid" muted playsinline aria-label="Live camera"></video>
+        <img id="pimg" alt="Your food photo" hidden>
+        <div id="psheet" hidden>
+          <p id="ptotal"></p>
+          <div id="pfound"></div>
+          <p id="pnote"></p>
+        </div>
+      </div>
+      <p id="pstat" role="status"></p>
+      <input id="pwords" maxlength="200" aria-label="Anything the photo cannot show" placeholder="Optional, e.g. 2 dosa, 1 tsp ghee">
+      <button class="go" id="pshoot">Take photo</button>
+      <button id="pstop">Stop</button>
+      <button class="go" id="padd">Add all to this day</button>
+      <div class="bar" id="pnext">
+        <button id="pagain">Check again</button>
+        <button id="pnew">New photo</button>
+      </div>
+    </div>
+    <div class="over" id="live" role="dialog" aria-modal="true" aria-label="Live form check" hidden>
       <div class="bar">
         <select id="llift" aria-label="Exercise"></select>
         <button id="lsay" aria-pressed="true">Voice</button>

@@ -1,5 +1,8 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['1.8', '30 Dec 2026', [
+    'Food photos now have their own full-screen camera. Take the photo and the details appear over the picture.',
+  ]],
   ['1.7', '30 Dec 2026', [
     'Food photos: take a picture and get calories, protein, carbs, fat and fibre. Turn it on in Settings with your own Google key.',
     'Food can show carbs, fat and fibre too, on the screen and on your card.',
