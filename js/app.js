@@ -23,6 +23,7 @@ import {
   today,
   whole,
 } from './helpers.js';
+import { PARTS, partsText, startFoodPhoto } from './food-photo.js';
 import { drawLibrary, openExercise, startLibrary } from './library.js';
 import { NEWS } from './news.js';
 import {
@@ -946,7 +947,9 @@ function monthCard(m) {
 }
 function foodCard() {
   const s = ftot(),
-    [v, c] = base(1590),
+    more = s.c + s.f > 0,
+    low = more ? 108 : 0, // room for one more line
+    [v, c] = base(1590 + low),
     left = s.tar - s.k,
     mx = Math.max(s.k, s.burn, s.tar, 1),
     tilt = Math.max(-.07, Math.min(.07, (s.burn - s.k) / mx * .16));
@@ -1007,14 +1010,16 @@ function foodCard() {
   [['Target', s.tar ? fmt(s.tar) + ' kcal' : 'Not set'], ['Eaten', fmt(s.k) + ' kcal'], [
     'Protein',
     fmt(s.p) + (s.pt ? ' of ' + fmt(s.pt) : '') + ' g',
-  ]].forEach(([a, b], i) => {
-    const y = 1175 + i * 108;
-    c.fillStyle = '#3a3033';
-    c.fillRect(80, y - 66, 920, 2);
-    text(c, a, 80, y, font(42, 500));
-    text(c, b, 1000, y, font(42, 400), '#c9bdbf', 'right');
-  });
-  text(c, 'RAJ MODE', 1000, 1520, font(34, 700), HOT, 'right');
+  ], ...(more ? [['Carbs, fat, fibre', [s.c, s.f, s.b].map(fmt).join(', ') + ' g']] : [])].forEach(
+    ([a, b], i) => {
+      const y = 1175 + i * 108;
+      c.fillStyle = '#3a3033';
+      c.fillRect(80, y - 66, 920, 2);
+      text(c, a, 80, y, font(42, 500));
+      text(c, b, 1000, y, font(42, 400), '#c9bdbf', 'right');
+    },
+  );
+  text(c, 'RAJ MODE', 1000, 1520 + low, font(34, 700), HOT, 'right');
   return v;
 }
 function compose(card) {
@@ -1283,11 +1288,14 @@ document.querySelectorAll('.watch').forEach((o, i) => {
     say('Added: ' + out.join(', ') + '.' + (w.half ? ' Calories need both Active and Resting.' : ''));
   };
 });
+// what one food, or a whole day, holds
+const parts = (f) => Object.fromEntries(PARTS.map((n) => [n, num(f[n])]));
+const holds = (f) =>
+  num(f.c) + num(f.f) ? partsText(parts(f)) : fmt(num(f.k)) + ' kcal, ' + fmt(num(f.p)) + ' g protein';
 const ftot = () => {
   const t = items.filter((i) => i.date === fday);
   return {
-    k: t.reduce((a, i) => a + num(i.k), 0),
-    p: t.reduce((a, i) => a + num(i.p), 0),
+    ...Object.fromEntries(PARTS.map((n) => [n, t.reduce((a, i) => a + num(i[n]), 0)])),
     ...aims,
     burn: live()?.burn || aims.burn,
   };
@@ -1306,10 +1314,12 @@ function drawFood() {
   const often = [...seen.values()].slice(0, 6);
   $('frec').innerHTML = often.map((i) => `<button data-id="${esc(i.id)}">${esc(i.t)}</button>`).join('');
   $('flist').innerHTML = items.filter((i) => i.date === fday).map((i) =>
-    `<div class="ex top"><span>${esc(i.t || 'Food')}, ${fmt(num(i.k))} kcal, ${
-      fmt(num(i.p))
-    } g protein</span><button class="x" data-id="${esc(i.id)}">Remove</button></div>`
+    `<div class="ex top"><span>${esc(i.t || 'Food')}, ${holds(i)}</span><button class="x" data-id="${
+      esc(i.id)
+    }">Remove</button></div>`
   ).join('');
+  const all = ftot();
+  $('fsum').textContent = all.k ? 'This day: ' + holds(all) + '.' : '';
   const from = parseDay(fday);
   from.setDate(from.getDate() - 6);
   const week = items.filter((i) => i.date >= iso(from) && i.date <= fday),
@@ -1356,15 +1366,19 @@ $('fcopy').onclick = () => {
     soon();
   };
 });
+const GRAMS = [['fp', 'p'], ['fcarb', 'c'], ['ffat', 'f'], ['ffib', 'b']]; // the boxes to type in
 $('fadd').onclick = async () => {
   const k = num($('fk').value);
   if (!k) return say('Enter the calories.');
-  if (k > 10000 || num($('fp').value) > 1000) return say('Those numbers look too high. Check them.');
-  const f = { id: 'f' + Date.now(), date: fday, t: $('fwhat').value.trim(), k, p: num($('fp').value) };
+  const typed = Object.fromEntries(GRAMS.map(([i, n]) => [n, num($(i).value)]));
+  if (k > 10000 || Object.values(typed).some((g) => g > 1000)) {
+    return say('Those numbers look too high. Check them.');
+  }
+  const f = { id: 'f' + Date.now(), date: fday, t: $('fwhat').value.trim(), k, ...typed };
   try {
     await db.doc('food/' + f.id).set(f);
     if (!items.some((i) => i.id === f.id)) items = [...items, f];
-    ['fwhat', 'fk', 'fp'].forEach((i) => $(i).value = '');
+    ['fwhat', 'fk', ...GRAMS.map(([i]) => i)].forEach((i) => $(i).value = '');
     drawFood();
   } catch {
     say('Could not save that. This phone may be out of storage.');
@@ -1384,7 +1398,7 @@ $('frec').onclick = (e) => {
   if (!i) return;
   $('fwhat').value = i.t;
   $('fk').value = Math.round(i.k);
-  $('fp').value = Math.round(i.p) || '';
+  GRAMS.forEach(([box, n]) => $(box).value = Math.round(num(i[n])) || '');
   say('Filled in. Tap Add food.');
 };
 $('flist').onclick = async (e) => {
@@ -1974,7 +1988,7 @@ const CLEAN = {
     },
   food: (f) =>
     f && okDate(f.date) && f.id &&
-    { id: str(f.id, 40).replace(/\//g, '_'), date: f.date, t: str(f.t, 120), k: num(f.k), p: num(f.p) },
+    { id: str(f.id, 40).replace(/\//g, '_'), date: f.date, t: str(f.t, 120), ...parts(f) },
   weights: (w) => w && okDate(w.date) && num(w.kg) && { date: w.date, kg: num(w.kg) },
   sizes: (x) =>
     x && okDate(x.date) && SIZES.includes(x.of) && num(x.cm) &&
@@ -2091,6 +2105,21 @@ const view = () => {
   const h = location.hash.slice(1);
   return !me ? 'settings' : VIEWS.includes(h) ? h : 'log';
 };
+startFoodPhoto({
+  add: (foods) => {
+    const at = Date.now(), added = foods.map((f, n) => ({ id: 'f' + at + '_' + n, date: fday, ...f }));
+    try {
+      put('food', [...load('food'), ...added]);
+    } catch {
+      say('Could not save that. This phone may be out of storage.');
+      return false;
+    }
+    items = [...items, ...added];
+    drawFood();
+    say(count(added.length, 'food') + ' added.');
+    return true;
+  },
+});
 startLibrary({
   add: (n) => {
     if (addExercise(n, EX[n])) say(n + ' added to your workout in Log.');

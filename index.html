@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <title>Raj Mode</title>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self' https://generativelanguage.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
     <meta name="description" content="Log gym sessions, food and body weight, and turn them into story cards. Works offline. Your data stays on your phone.">
     <meta name="theme-color" content="#171314">
     <meta name="apple-mobile-web-app-title" content="Raj Mode">
@@ -170,6 +170,30 @@
 
       <section id="food" hidden>
         <h1>Food</h1>
+        <div id="snap" hidden>
+          <label>
+            Anything the photo cannot show
+            <input id="pwords" maxlength="200" placeholder="Optional, e.g. 2 dosa, 1 tsp ghee">
+          </label>
+          <div class="row" id="pbuttons">
+            <label class="file main">
+              Take a photo
+              <input type="file" id="ptake" accept="image/*" capture="environment">
+            </label>
+            <label class="file">
+              Choose a photo
+              <input type="file" id="ppick" accept="image/*">
+            </label>
+          </div>
+          <img id="pimg" alt="Your food photo" hidden>
+          <p id="pstat" role="status"></p>
+          <button id="pstop" hidden>Stop</button>
+          <div id="pfound"></div>
+          <p id="pnote"></p>
+          <p id="ptotal"></p>
+          <button class="go" id="padd" hidden>Add all to this day</button>
+          <button id="pagain" hidden>Check this photo again</button>
+        </div>
         <img id="fshot" alt="Your food card">
         <div class="row">
           <label>
@@ -189,10 +213,28 @@
             <input id="fdate" type="date">
           </label>
         </div>
+        <details id="fmore">
+          <summary>Carbs, fat and fibre</summary>
+          <div class="row">
+            <label>
+              Carbs, g
+              <input id="fcarb" inputmode="numeric" placeholder="Optional">
+            </label>
+            <label>
+              Fat, g
+              <input id="ffat" inputmode="numeric" placeholder="Optional">
+            </label>
+            <label>
+              Fibre, g
+              <input id="ffib" inputmode="numeric" placeholder="Optional">
+            </label>
+          </div>
+        </details>
         <div class="rec" id="frec"></div>
         <button class="go" id="fadd">Add food</button>
         <button id="fcopy" hidden></button>
         <div id="flist"></div>
+        <p id="fsum"></p>
         <p id="favg"></p>
         <details>
           <summary>Paste numbers from your watch</summary>
@@ -286,7 +328,7 @@
 
       <section id="settings" hidden>
         <h1 id="sh">Settings</h1>
-        <p id="intro">Log your gym sessions and turn them into story cards. There is no account. What you enter is kept only on this phone.</p>
+        <p id="intro">Log your gym sessions and turn them into story cards. There is no account. What you enter is kept only on this phone, unless you turn on food photos.</p>
         <p class="note" id="blocked" hidden>
           This browser is not letting Raj Mode save anything. Leave private browsing, or allow site data for this page, then reopen it.
         </p>
@@ -363,6 +405,22 @@
             <div class="ticks" id="sgear"></div>
             <h2>Plates I can use, kg</h2>
             <div class="ticks" id="splates"></div>
+          </div>
+          <div class="sec">
+            <h2>Food photos</h2>
+            <p>Take a photo of your food and Google Gemini estimates calories, protein, carbs, fat and fibre. Each photo, and any words you add, go to Google. On its free plan Google may use them to improve its products, so keep people and papers out of the picture.</p>
+            <div id="aioff">
+              <p>It needs your own key from <a target="_blank" rel="noopener noreferrer" href="https://aistudio.google.com/apikey">Google AI Studio</a>. The key stays on this phone and is not in your backups. Do not share it.</p>
+              <label>
+                Your Gemini key
+                <input id="aikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300">
+              </label>
+              <button id="aisave" style="margin-top:10px">Turn on food photos</button>
+            </div>
+            <div id="aion" hidden>
+              <p>Food photos are on.</p>
+              <button id="airemove">Remove my key</button>
+            </div>
           </div>
         </div>
         <div class="sec">
