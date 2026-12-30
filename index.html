@@ -35,7 +35,16 @@ section{scroll-margin-top:20px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .set{display:grid;grid-template-columns:26px 1fr 1fr 44px;gap:8px;align-items:center;margin:7px 0;color:var(--dim)}
 .set input{color:var(--ink);text-align:center}
-.set .x{padding:0}
+.tick{padding:0;color:var(--dim);min-height:46px}
+.tick[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#26100b}
+.rec{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.rec button{width:auto;font-weight:500;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rest{position:fixed;left:0;right:0;bottom:calc(59px + env(safe-area-inset-bottom));z-index:3;background:var(--ink);color:#26100b}
+#rest div{max-width:620px;margin:auto;display:flex;align-items:center;gap:8px;padding:6px 16px}
+#rest b{flex:1;font-size:18px;font-variant-numeric:tabular-nums}
+#rest button{width:auto;background:none;border:0;color:#26100b}
+body.resting #msg{bottom:calc(136px + env(safe-area-inset-bottom))}
+body.resting main{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 .big{font-size:44px;font-weight:300;line-height:1.05;color:var(--ink)}
 #shot,#fshot{display:block;width:100%;max-width:400px;margin:0 auto 14px;border-radius:14px}
 #msg{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:588px;margin:auto;background:var(--ink);color:#26100b;padding:12px 16px;border-radius:10px;z-index:4}
@@ -65,9 +74,9 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 <div class="row wide"><label>Workout<select id="pick"></select></label><label>Title on card<input id="ttl" placeholder="Automatic"></label><label>Name on card<input id="who" maxlength="22"></label></div>
 <div class="opts"></div></section>
 
-<section id="food" hidden><h1>Food today</h1>
+<section id="food" hidden><h1>Food</h1>
 <img id="fshot" alt="Your food card">
-<div class="row"><label>What<input id="fwhat" maxlength="120" placeholder="e.g. 4 eggs, 2 toast"></label><label>Calories<input id="fk" inputmode="numeric"></label><label>Protein, g<input id="fp" inputmode="numeric"></label></div>
+<div class="row"><label>What<input id="fwhat" maxlength="120" placeholder="e.g. 4 eggs, 2 toast"></label><label>Calories<input id="fk" inputmode="numeric"></label><label>Protein, g<input id="fp" inputmode="numeric"></label><label>Date<input id="fdate" type="date"></label></div><div class="rec" id="frec"></div>
 <button class="go" id="fadd">Add food</button><div id="flist"></div>
 <details><summary>Paste numbers from your watch</summary><div class="watch"></div></details>
 <div class="row"><label>Calorie target<input id="ftar" inputmode="numeric" placeholder="Optional"></label><label>Protein target, g<input id="fpt" inputmode="numeric" placeholder="Optional"></label><label>Burned in a day<input id="fburn" inputmode="numeric" placeholder="Optional"></label></div>
@@ -80,12 +89,12 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 <div class="row"><label>Weight, kg<input id="wkg" inputmode="decimal"></label><label>Date<input id="wday" type="date"></label></div>
 <button class="go" id="wsave">Save weight</button><div id="wlist"></div></section>
 
-<section id="history" hidden><h1>Past workouts</h1><div id="hist"></div></section>
+<section id="history" hidden><h1>History</h1><p id="hsum"></p><div id="prog"><label>Progress in<select id="pex"></select></label><p id="ptext"></p><svg id="pchart" height="220" style="display:block;width:100%" role="img" aria-label="Estimated 1RM over time"></svg></div><div id="hist"></div></section>
 
 <section id="settings" hidden><h1 id="sh">Settings</h1>
 <p id="intro">Log your gym sessions and turn them into story cards. There is no account. What you enter is kept only on this phone.</p>
 <p class="note" id="blocked" hidden>This browser is not letting Raj Mode save anything. Leave private browsing, or allow site data for this page, then reopen it.</p><p class="note" id="inst" hidden></p><button id="instb" hidden>Install the app</button>
-<div class="row"><label>Your name<input id="sname" maxlength="22" autocomplete="given-name"></label><label>Goal<select id="sgoal"><option value="gain">Build muscle</option><option value="lose">Lose weight</option><option value="keep">Stay the same</option></select></label><label>Goal weight, kg<input id="sgw" inputmode="decimal" placeholder="Optional"></label></div>
+<div class="row"><label>Your name<input id="sname" maxlength="22" autocomplete="given-name"></label><label>Goal<select id="sgoal"><option value="gain">Build muscle</option><option value="lose">Lose weight</option><option value="keep">Stay the same</option></select></label><label>Rest between sets<select id="srest"><option value="0">Off</option><option value="60">1 min</option><option value="90">1 min 30 s</option><option value="120">2 min</option><option value="180">3 min</option></select></label><label>Goal weight, kg<input id="sgw" inputmode="decimal" placeholder="Optional"></label></div>
 <label>Starter plan<select id="splan"></select></label><p id="splanp"></p>
 <button class="go" id="sgo">Start</button><button id="sswap">Switch to this plan</button>
 <div id="more"><div class="sec"><h2>Your week</h2><div class="row" id="sdays"></div></div>
@@ -95,6 +104,7 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 <div class="sec" id="news"><h2>What's new</h2><div id="newl"></div></div>
 <div class="sec" id="wipe"><button class="x" id="sdel">Delete everything on this phone</button></div></section>
 </main>
+<div id="rest" hidden><div><b id="restt"></b><button id="restm">+30 s</button><button id="rests">Skip</button></div></div>
 <div id="msg" role="status" hidden></div>
 <nav><a href="#log">Log</a><a href="#card">Card</a><a href="#food">Food</a><a href="#weight">Weight</a><a href="#history">History</a></nav>
 <script>
@@ -105,7 +115,7 @@ const fmt=n=>Math.round(n).toLocaleString('en-IN'),k1=n=>String(Math.round(n*10)
 const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date;return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const nice=s=>{const[y,m,d]=s.split('-');return new Date(y,m-1,d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gc-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('gc-'+k,JSON.stringify(v))}catch{}}};
-let mt;const say=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mt);mt=setTimeout(()=>$('msg').hidden=true,4500)};
+let mt,said=0;const say=t=>{said=Date.now();$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mt);mt=setTimeout(()=>$('msg').hidden=true,4500)};
 
 // exercise: its muscles, main one first. A trailing "t" means seconds, not reps.
 const EX={'Flat DB press':'chest triceps','Flat bench press':'chest triceps','Flat press':'chest triceps','DB chest push back':'chest triceps','Incline machine press':'chest shoulders','Incline barbell press':'chest shoulders','Pec fly':'chest','Low to high cable fly':'chest','DB shoulder press':'shoulders triceps','Smith shoulder press':'shoulders triceps','Machine shoulder press':'shoulders triceps','Smith machine push':'shoulders triceps','Cable lateral raise':'shoulders','DB lateral raise':'shoulders','Front DB raise':'shoulders','Front cable raise':'shoulders','Rear delt cable':'shoulders back','Reverse pec fly':'shoulders back','Single-arm cable face pull':'shoulders back','Single-arm machine face pull':'shoulders back','Single-arm cable pushdown':'triceps','Triceps DB':'triceps','Lat pulldown close grip':'back biceps','Smith machine row':'back biceps','Cable mid row':'back biceps','Single-arm DB row':'back biceps','Single-arm machine row':'back biceps','Smith shrug':'back','DB shrug':'back','DB biceps curl':'biceps forearms','Biceps cable curl':'biceps forearms','Smith squat':'quads glutes','Squat':'quads glutes','Goblet squat':'quads glutes','Leg extension':'quads','Standing calf raise':'calves','RDL':'hamstrings glutes','Barbell RDL':'hamstrings glutes','Leg press hamstring focus':'hamstrings glutes','Lying leg curl':'hamstrings','Glute machine':'glutes','Bench press':'chest triceps','Incline DB press':'chest shoulders','Overhead press':'shoulders triceps','Lateral raise':'shoulders','Triceps pushdown':'triceps','Overhead triceps extension':'triceps','Deadlift':'back hamstrings glutes','Barbell row':'back biceps','Lat pulldown':'back biceps','Pull-ups':'back biceps','Seated cable row':'back biceps','Face pull':'shoulders back','Barbell curl':'biceps forearms','Hammer curl':'biceps forearms','Back squat':'quads glutes','Leg press':'quads glutes','Romanian deadlift':'hamstrings glutes','Bulgarian split squat':'quads glutes','Walking lunges':'quads glutes','Leg curl':'hamstrings','Calf raise':'calves','Plank':'abs t','Cable crunch':'abs','Push-ups':'chest triceps','Pike push-ups':'shoulders triceps','Chair dips':'triceps','Table rows':'back biceps','Towel curls':'biceps','Single-leg RDL':'hamstrings glutes','Squats':'quads glutes'};
@@ -138,6 +148,8 @@ const done=e=>e.sets.map(s=>({kg:num(s.kg),r:num(s.r)})).filter(s=>s.r);
 const orm=e=>timed(e)?0:Math.max(0,...done(e).map(s=>s.kg?(s.r===1?s.kg:s.kg*(1+s.r/30)):0));
 const vol=w=>w.items.reduce((a,e)=>a+(timed(e)?0:done(e).reduce((b,s)=>b+s.kg*s.r,0)),0),sets=w=>w.items.reduce((a,e)=>a+done(e).length,0);
 const before=(w,n)=>list.filter(o=>o.id!==w.id&&(o.date<w.date||o.date===w.date&&(o.at||0)<(w.at||Infinity))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0)).map(o=>o.items.find(e=>e.n===n)).find(e=>e&&done(e).length);
+const bestBefore=(w,n)=>Math.max(0,...list.filter(o=>o.id!==w.id&&(o.date<w.date||o.date===w.date&&(o.at||0)<(w.at||Infinity))).flatMap(o=>o.items.filter(e=>e.n===n).map(orm)));
+const isBest=(w,e)=>{const o=orm(e),b=bestBefore(w,e.n);return b>0&&o>b*1.0005};
 const plan=name=>({ses:name,date:'',mins:'',items:(plans.s[name]||[]).map(([n,c,m])=>({n,m:m||EX[n]||'',sets:Array.from({length:c},()=>({kg:'',r:''}))}))});
 const fresh=()=>plan(plans.d[new Date().getDay()]||'Empty');
 let draft=store.get('draft',null);if(!Array.isArray(draft?.items)||!draft.items.every(e=>e?.n&&Array.isArray(e.sets))||!sets(draft)&&!draft.id&&!draft.start)draft=fresh();
@@ -163,15 +175,28 @@ function drawLog(){
  $('keepp').hidden=!plans.s[draft.ses]||!!draft.id||!draft.items.length||JSON.stringify(asPlan())===JSON.stringify(plans.s[draft.ses].map(([n,c,m])=>[n,c,m||'']));$('keepp').textContent='Keep these exercises for '+draft.ses;$('date').value=draft.date||today();$('mins').value=draft.mins||'';
  $('timer').textContent=draft.start?'Stop timer':'Start timer';$('save').textContent=draft.id?'Save changes':'Save and make card';
  $('exs').innerHTML=draft.items.map((e,i)=>{const p=before({...draft,date:draft.date||today()},e.n),ps=p?done(p):[];
- return `<div class="ex"><div class="top"><h2>${esc(e.n)}</h2><button class="x" data-a="rx" data-i="${i}">Remove</button></div>${p?`<p>Last time ${esc(line(p))}</p>`:''}<button class="x sg" id="sg${i}" data-a="us" data-i="${i}" hidden></button>${e.sets.map((s,j)=>{const q=ps[j]||ps[ps.length-1];return `<div class="set"><span>${j+1}</span><input id="k${i}_${j}" data-i="${i}" data-j="${j}" data-f="kg" inputmode="decimal" aria-label="${esc(e.n)} set ${j+1} kg" placeholder="${q&&q.kg?k1(q.kg)+' kg':'kg'}" value="${esc(s.kg||'')}"><input id="r${i}_${j}" data-i="${i}" data-j="${j}" data-f="r" inputmode="numeric" aria-label="${esc(e.n)} set ${j+1} ${timed(e)?'seconds':'reps'}" placeholder="${q?q.r+' ':''}${timed(e)?'sec':'reps'}" value="${esc(s.r||'')}"><button class="x" data-a="rs" data-i="${i}" data-j="${j}" aria-label="Remove set ${j+1}">✕</button></div>`}).join('')}<button class="x" data-a="as" data-i="${i}">+ Add set</button></div>`}).join('')||'<p>'+(me&&draft.ses==='Empty'&&!plans.d[new Date().getDay()]?'No session is planned today. ':'')+'Pick a session above, or add an exercise.</p>';draft.items.forEach((_,i)=>hint(i));keep()}
+ return `<div class="ex"><div class="top"><h2>${esc(e.n)}</h2><button class="x" data-a="rx" data-i="${i}">Remove</button></div>${p?`<p>Last time ${esc(line(p))}</p>`:''}<button class="x sg" id="sg${i}" data-a="us" data-i="${i}" hidden></button>${e.sets.map((s,j)=>{const q=ps[j]||ps[ps.length-1];return `<div class="set"><span>${j+1}</span><input id="k${i}_${j}" data-i="${i}" data-j="${j}" data-f="kg" inputmode="decimal" aria-label="${esc(e.n)} set ${j+1} kg" placeholder="${q&&q.kg?k1(q.kg)+' kg':'kg'}" value="${esc(s.kg||'')}"><input id="r${i}_${j}" data-i="${i}" data-j="${j}" data-f="r" inputmode="numeric" aria-label="${esc(e.n)} set ${j+1} ${timed(e)?'seconds':'reps'}" placeholder="${q?q.r+' ':''}${timed(e)?'sec':'reps'}" value="${esc(s.r||'')}"><button class="tick" data-a="ok" data-i="${i}" data-j="${j}" aria-pressed="${!!s.ok}" aria-label="${esc(e.n)} set ${j+1} done">✓</button></div>`}).join('')}<button class="x" data-a="as" data-i="${i}">+ Add set</button>${e.sets.length>1?`<button class="x" data-a="rs" data-i="${i}">Remove last set</button>`:''}</div>`}).join('')||'<p>'+(me&&draft.ses==='Empty'&&!plans.d[new Date().getDay()]?'No session is planned today. ':'')+'Pick a session above, or add an exercise.</p>';draft.items.forEach((_,i)=>hint(i));keep()}
 $('keepp').onclick=()=>{plans.s[draft.ses]=asPlan();savePlans();drawLog();say(draft.ses+' will open like this from now on.')};
 $('newm').innerHTML=MUS.map(m=>`<option>${m}</option>`).join('');$('names').innerHTML=Object.keys(EX).map(n=>`<option value="${n}">`).join('');
 $('exs').addEventListener('input',e=>{const d=e.target.dataset;if(d.f){draft.items[d.i].sets[d.j][d.f]=e.target.value;draft.date=draft.date||today();hint(d.i);keep()}});
-$('exs').addEventListener('click',e=>{const d=e.target.dataset;if(!d.a)return;const it=draft.items[d.i];if(d.a==='us'){const t=nextSet(it,prevOf(it));if(t&&t.kg)it.sets[t.j].kg=k1(t.kg);drawLog();$('r'+d.i+'_'+t.j).focus();return}if(d.a==='rx')draft.items.splice(d.i,1);if(d.a==='rs')it.sets.splice(d.j,1);if(d.a==='as')it.sets.push({kg:it.sets.at(-1)?.kg||'',r:''});drawLog()});
+$('exs').addEventListener('click',e=>{const d=e.target.dataset;if(!d.a)return;const it=draft.items[d.i];if(d.a==='us'){const t=nextSet(it,prevOf(it));if(t&&t.kg)it.sets[t.j].kg=k1(t.kg);drawLog();$('r'+d.i+'_'+t.j).focus();return}
+ const sure=(typed,t)=>{if(!typed||e.target.textContent===t)return true;const o=e.target.textContent;e.target.textContent=t;setTimeout(()=>e.target.textContent=o,3000);return false};
+ if(d.a==='rx'&&!sure(it.sets.some(x=>num(x.r)||num(x.kg)),'Tap again to remove'))return;
+ if(d.a==='rs'&&!sure(num(it.sets.at(-1).r),'Tap again to remove'))return;
+ if(d.a==='ok'){const x=it.sets[d.j];if(x.ok)x.ok=false;else{const p=prevOf(it),ps=p?done(p):[],q=ps[d.j]||ps.at(-1);if(!num(x.r)&&!q)return say('Type the reps first.');if(!String(x.kg??'').trim()&&q?.kg)x.kg=k1(q.kg);if(!String(x.r??'').trim())x.r=String(q?.r||'');x.ok=true;draft.date=draft.date||today();rest()}}
+ if(d.a==='rx')draft.items.splice(d.i,1);if(d.a==='rs')it.sets.pop();if(d.a==='as')it.sets.push({kg:it.sets.at(-1)?.kg||'',r:''});drawLog()});
 $('ses').onchange=()=>{if(sets(draft)){$('ses').value=draft.ses;say('You have sets typed in. Save or clear them first.');return}draft={...plan($('ses').value),date:draft.date,mins:draft.mins,start:draft.start};drawLog()};
 $('date').onchange=()=>{draft.date=$('date').value;drawLog()};$('mins').oninput=()=>{draft.mins=$('mins').value;keep()};
+let restEnd=0;const rest=()=>{const n=+store.get('rest',90);if(!n)return;restEnd=Date.now()+n*1000;buzzed=false;clock()};
+let buzzed=false,lock=null;
+const awake=async()=>{try{if(draft.start&&!document.hidden){if(!lock||lock.released)lock=await navigator.wakeLock?.request('screen')}else if(lock){await lock.release();lock=null}}catch{}};
+function clock(){
+ const left=Math.ceil((restEnd-Date.now())/1000),on=restEnd>0&&left>-8;$('rest').hidden=!on;document.body.classList.toggle('resting',on);
+ if(on){$('restt').textContent=left>0?'Rest '+Math.floor(left/60)+':'+pad(left%60):'Rest is over. Next set.';if(left<=0&&!buzzed){buzzed=true;try{navigator.vibrate?.([200,100,200])}catch{}}}else restEnd=0;
+ if(draft.start)$('timer').textContent='Stop timer, '+Math.floor((Date.now()-draft.start)/6e4)+' min'}
+setInterval(clock,500);$('rests').onclick=()=>{restEnd=0;clock()};$('restm').onclick=()=>{restEnd=Math.max(restEnd,Date.now())+3e4;buzzed=false;clock()};
 const stop=()=>{const m=Math.max(1,Math.round((Date.now()-draft.start)/6e4));draft.mins=m>300?'':String(m);delete draft.start;if(m>300)say('The timer ran for over 5 hours, so it was not used. Type the minutes.')};
-$('timer').onclick=()=>{draft.start?stop():draft.start=Date.now();drawLog()};
+$('timer').onclick=()=>{draft.start?stop():draft.start=Date.now();drawLog();clock();awake()};
 $('clear').onclick=()=>{if($('clear').textContent!=='Tap again to clear'){$('clear').textContent='Tap again to clear';setTimeout(()=>$('clear').textContent='Clear this workout',3000);return}draft=fresh();drawLog();scrollTo(0,0)};
 $('newx').onchange=()=>{const m=EX[$('newx').value];if(m)$('newm').value=m.split(' ')[0]};
 $('addx').onclick=()=>{const n=$('newx').value.trim();if(!n)return say('Type the exercise name first.');if(draft.items.some(e=>e.n.toLowerCase()===n.toLowerCase()))return say(n+' is already in this workout.');draft.items.push({n,m:EX[n]||$('newm').value,sets:[1,2,3].map(()=>({kg:'',r:''}))});$('newx').value='';drawLog()};
@@ -181,9 +206,9 @@ $('save').onclick=async()=>{
  if(draft.date>today())return say('That date is in the future.');
  if(num(draft.mins)>600)return say('Check the minutes.');
  if(draft.start)stop();
- const w={id:draft.id||'w'+Date.now(),ses:draft.ses,date:draft.date||today(),mins:num(draft.mins),at:draft.at||Date.now(),items:draft.items.map(e=>({n:e.n,m:e.m||'',sets:done(e)})).filter(e=>e.sets.length)};
+ const w={id:draft.id||'w'+Date.now(),ses:draft.ses==='Empty'?'Workout':draft.ses,date:draft.date||today(),mins:num(draft.mins),at:draft.at||Date.now(),items:draft.items.map(e=>({n:e.n,m:e.m||'',sets:done(e)})).filter(e=>e.sets.length)};
  draft.id=w.id;draft.at=w.at;keep();cur=w;$('ttl').value='';$('save').disabled=true;
- try{await db.doc('workouts/'+w.id).set(w);list=order([w,...list.filter(o=>o.id!==w.id)]);draft=fresh();drawLog();due();say('Workout saved.')}
+ try{await db.doc('workouts/'+w.id).set(w);list=order([w,...list.filter(o=>o.id!==w.id)]);draft=fresh();restEnd=0;clock();awake();drawLog();due();const pb=w.items.filter(e=>isBest(w,e)).map(e=>e.n);say('Workout saved.'+(pb.length?' New best: '+pb.slice(0,3).join(', ')+'.':''))}
  catch{say('Could not save it. This phone may be out of storage. Your sets are still in Log.')}
  $('save').disabled=false;picks();location.hash='card'};
 
@@ -218,16 +243,16 @@ function workoutCard(w,sample){
  figure(c,325,95,2.35,new Set(g.main),g.also,back);
  T(c,nice(w.date),1000,120,F(36,400),GREY,'right');
  const v0=vol(w),reps=items.reduce((a,e)=>a+(timed(e)?0:done(e).reduce((b,s)=>b+s.r,0)),0);
- [[w.mins||'–','minutes'],[sets(w),sets(w)===1?'set':'sets'],v0?[fmt(v0),'kg lifted']:[fmt(reps),'reps']].forEach(([a,b],i)=>{T(c,String(a),650,270+i*180,F(104,300));T(c,b,654,318+i*180,F(34,400),GREY)});
+ [[w.mins||'–',w.mins===1?'minute':'minutes'],[sets(w),sets(w)===1?'set':'sets'],v0?[fmt(v0),'kg lifted']:[fmt(reps),'reps']].forEach(([a,b],i)=>{T(c,String(a),650,270+i*180,F(104,300));T(c,b,654,318+i*180,F(34,400),GREY)});
  tl.forEach((t,i)=>T(c,t,80,850+i*96,F(88,600)));
  c.fillStyle='#3a3033';c.fillRect(80,y0-10,920,2);let y=y0+58;
  items.forEach((e,i)=>{const o=orm(e),p=before(w,e.n),po=p?orm(p):0,up=o&&po?(o/po-1)*100:0;
-  T(c,fit(c,e.n,F(42,600),700),80,y,F(42,600));if(up>=.05)T(c,'+'+up.toFixed(1)+'%',1000,y,F(42,600),HOT,'right');
+  T(c,fit(c,e.n,F(42,600),650),80,y,F(42,600));const top=x=>Math.max(0,...done(x).map(q=>q.r)),mr=!o&&p&&!po?top(e)-top(p):0,gain=up>=.05?(isBest(w,e)?'PB  ':'')+'+'+up.toFixed(1)+'%':mr>0?'+'+mr+(timed(e)?' s':mr===1?' rep':' reps'):'';if(gain)T(c,gain,1000,y,F(42,600),HOT,'right');
   rows[i].forEach((r,j)=>T(c,r,80,y+46+j*42,F(34,400),GREY));if(o)T(c,'1RM '+k1(o)+' kg',1000,y+46,F(34,400),GREY,'right');y+=72+rows[i].length*42+18});
  T(c,sample?'Sample numbers':fit(c,who(),F(34,500),600),80,H-70,F(34,500),GREY);T(c,'RAJ MODE',1000,H-70,F(34,700),HOT,'right');return v}
 function foodCard(){
  const s=ftot(),[v,c]=base(1590),left=s.tar-s.k,mx=Math.max(s.k,s.burn,s.tar,1),tilt=Math.max(-.07,Math.min(.07,(s.burn-s.k)/mx*.16));
- T(c,nice(today()),1000,120,F(36,400),GREY,'right');T(c,who(),80,120,F(36,600));
+ T(c,nice(fday),1000,120,F(36,400),GREY,'right');T(c,who(),80,120,F(36,600));
  c.save();c.translate(540,700);c.rotate(tilt);
  for(let r=0;r<3;r++)for(let x=-370;x<=370;x+=13){c.globalAlpha=.6;c.fillStyle='#fff';c.beginPath();c.arc(x,r*9,2.2,0,7);c.fill()}
  [[-215,s.k,HOT],[215,s.burn,'#e9e2e6']].forEach(([x,n,col])=>{const h=n/mx*470;c.fillStyle=col;for(let y=0;y<h;y+=17)for(let a=0;a<6.28;a+=.27){c.globalAlpha=.3+.7*Math.cos(a)**2;c.beginPath();c.arc(x+Math.cos(a)*92,-14-y+Math.sin(a)*8,2.9,0,7);c.fill()}});
@@ -245,7 +270,7 @@ async function give(blob,name){
 const opt={mode:'card',size:78,pos:35},blobs={};let run=0;
 async function paint(){const id=++run,tab=view();if(tab!=='card'&&tab!=='food')return;
  const w=cur||list[0],img=tab==='card'?'shot':'fshot',v=compose(tab==='card'?workoutCard(w||SAMPLE(),!w):foodCard());
- $('cnote').textContent=w?'1RM is an estimate, and rough above about 12 reps.':'This is a sample. Save a workout and your own card appears here.';
+ $('cnote').textContent=w?'1RM is an estimate, and rough above about 12 reps. PB means your best so far.':'This is a sample. Save a workout and your own card appears here.';
  const b=await new Promise(r=>v.toBlob(r,'image/png'));if(id!==run||!b)return;if(blobs[img])URL.revokeObjectURL(blobs[img].u);blobs[img]={b,u:URL.createObjectURL(b)};$(img).src=blobs[img].u}
 let pt;const soon=()=>{clearTimeout(pt);pt=setTimeout(paint,90)};
 document.querySelectorAll('.opts').forEach((o,i)=>{o.innerHTML=`<label>Your photo, optional<input type="file" accept="image/*" id="ph${i}"></label><div class="row" hidden><label>Card size<input type="range" min="45" max="96" value="78" id="sz${i}"></label><label>Up or down<input type="range" min="0" max="100" value="35" id="ps${i}"></label><button id="md${i}">Card without photo</button></div><button class="go" id="dl${i}">Share or save picture</button><p>Your photo stays on your phone until you share the picture yourself.</p>`;
@@ -255,10 +280,11 @@ document.querySelectorAll('.opts').forEach((o,i)=>{o.innerHTML=`<label>Your phot
  $('dl'+i).onclick=()=>{const b=blobs[i?'fshot':'shot'];if(b)give(b.b,'raj-mode-'+today()+'.png')}});
 function syncOpt(){for(const i of[0,1]){$('sz'+i).value=opt.size;$('ps'+i).value=opt.pos;$('md'+i).textContent=opt.mode==='photo'?'Card without photo':'Card on photo';$('md'+i).parentNode.hidden=!photo}}
 $('who').value=store.get('who','');$('who').oninput=()=>{store.set('who',$('who').value);$('sname').value=$('who').value;soon()};$('ttl').oninput=soon;
+let shown=30;
 function picks(){const a=cur&&!list.some(w=>w.id===cur.id)?[cur,...list]:list;$('pick').innerHTML=a.map(w=>`<option value="${esc(w.id)}">${esc(nice(w.date))}, ${esc(w.ses)}</option>`).join('')||'<option>None saved yet</option>';if(cur)$('pick').value=cur.id;
- $('hist').innerHTML=list.map(w=>`<div class="ex"><div class="top"><h2>${esc(nice(w.date))}, ${esc(w.ses)}</h2><span>${fmt(vol(w))} kg</span></div><p>${w.items.map(e=>esc(e.n)+' '+esc(line(e))).join('<br>')}</p><button class="x" data-h="card" data-id="${esc(w.id)}">Card</button><button class="x" data-h="edit" data-id="${esc(w.id)}">Edit</button><button class="x" data-h="del" data-id="${esc(w.id)}">Delete</button></div>`).join('')||'<p>No workouts yet. Your first one shows up here after you save it.</p>'}
+ $('hist').innerHTML=list.slice(0,shown).map(w=>`<div class="ex"><div class="top"><h2>${esc(nice(w.date))}, ${esc(w.ses)}</h2><span>${fmt(vol(w))} kg</span></div><p>${w.items.map(e=>esc(e.n)+' '+esc(line(e))).join('<br>')}</p><button class="x" data-h="card" data-id="${esc(w.id)}">Card</button><button class="x" data-h="edit" data-id="${esc(w.id)}">Edit</button><button class="x" data-h="del" data-id="${esc(w.id)}">Delete</button></div>`).join('')||'<p>No workouts yet. Your first one shows up here after you save it.</p>';if(list.length>shown)$('hist').innerHTML+='<button data-h="more">Show older workouts</button>';if(view()==='history')drawProg()}
 $('pick').onchange=()=>{cur=list.find(w=>w.id===$('pick').value)||cur;$('ttl').value='';paint()};
-$('hist').onclick=async e=>{const b=e.target,w=list.find(x=>x.id===b.dataset.id);if(!w)return;
+$('hist').onclick=async e=>{const b=e.target;if(b.dataset.h==='more'){shown+=30;return picks()}const w=list.find(x=>x.id===b.dataset.id);if(!w)return;
  if(b.dataset.h==='card'){cur=w;$('ttl').value='';picks();location.hash='card'}
  if(b.dataset.h==='edit'){if(sets(draft)&&draft.id!==w.id)return say('You have an unsaved workout in Log. Save or clear it first.');draft=JSON.parse(JSON.stringify(w));drawLog();location.hash='log'}
  if(b.dataset.h==='del'){if(b.textContent!=='Tap again to delete'){b.textContent='Tap again to delete';return}try{await db.doc('workouts/'+w.id).delete();list=list.filter(x=>x.id!==w.id);if(cur?.id===w.id)cur=null;picks()}catch{say('Could not delete it. Try again.')}}};
@@ -266,7 +292,7 @@ $('hist').onclick=async e=>{const b=e.target,w=list.find(x=>x.id===b.dataset.id)
 // ---------- food: one document per item ----------
 let items=[],aims=(a=>({tar:num(a?.tar),pt:num(a?.pt),burn:num(a?.burn)}))(store.get('aims',null));
 // watch numbers count for the day they were pasted; after that the plan's estimate is used again
-let watch=store.get('watch',null);const live=()=>watch&&watch.date===today()?watch:null;
+let watch=store.get('watch',null);let fday=today();const live=()=>watch&&watch.date===today()&&fday===today()?watch:null;
 function readWatch(t){
  t=t.toLowerCase().replace(/(\d)[,\s\u00a0\u202f](?=\d{3}(?!\d))/g,'$1');
  const g=k=>{const m=t.match(new RegExp('(?:'+k+')[^\\d\\n]*(\\d+(?:[.,]\\d+)?)\\s*(kj)?'));return m?num(m[1])/(m[2]?4.184:1):0};
@@ -278,35 +304,49 @@ document.querySelectorAll('.watch').forEach((o,i)=>{o.innerHTML=`<label>Active a
   if(w.mins){if(draft.date&&draft.date!==today())out.push('minutes skipped, as Log is on another date');else{draft.mins=String(w.mins);delete draft.start;$('mins').value=draft.mins;$('timer').textContent='Start timer';keep();out.push(w.mins+' minutes put in Log')}}
   if(!out.length)return say(w.half?'Calories need both Active and Resting.':'No numbers found. Use lines like Active: 620, Resting: 1700, Minutes: 68.');
   $('wt'+i).value='';drawFood();say('Added: '+out.join(', ')+'.'+(w.half?' Calories need both Active and Resting.':''))}});
-const ftot=()=>{const t=items.filter(i=>i.date===today());return{k:t.reduce((a,i)=>a+num(i.k),0),p:t.reduce((a,i)=>a+num(i.p),0),...aims,burn:live()?.burn||aims.burn}};
-function drawFood(){if(document.activeElement!==$('fburn'))$('fburn').value=live()?.burn||aims.burn||'';$('bnote').textContent=live()?'Burned is from your watch, so far today. It clears tomorrow.':'All three are optional. If your watch shows calories burned, paste them above.';$('flist').innerHTML=items.filter(i=>i.date===today()).map(i=>`<div class="ex top"><span>${esc(i.t||'Food')}, ${fmt(num(i.k))} kcal, ${fmt(num(i.p))} g protein</span><button class="x" data-id="${esc(i.id)}">Remove</button></div>`).join('');soon()}
+const ftot=()=>{const t=items.filter(i=>i.date===fday);return{k:t.reduce((a,i)=>a+num(i.k),0),p:t.reduce((a,i)=>a+num(i.p),0),...aims,burn:live()?.burn||aims.burn}};
+function drawFood(){if(document.activeElement!==$('fburn'))$('fburn').value=live()?.burn||aims.burn||'';$('bnote').textContent=live()?'Burned is from your watch, so far today. It clears tomorrow.':'All three are optional. If your watch shows calories burned, paste them above.';$('fdate').value=fday;const seen=new Map;[...items].reverse().forEach(i=>{const k=(i.t||'').toLowerCase();if(k&&!seen.has(k))seen.set(k,i)});const often=[...seen.values()].slice(0,6);$('frec').innerHTML=often.map(i=>`<button data-id="${esc(i.id)}">${esc(i.t)}</button>`).join('');$('flist').innerHTML=items.filter(i=>i.date===fday).map(i=>`<div class="ex top"><span>${esc(i.t||'Food')}, ${fmt(num(i.k))} kcal, ${fmt(num(i.p))} g protein</span><button class="x" data-id="${esc(i.id)}">Remove</button></div>`).join('');soon()}
 [['ftar','tar'],['fpt','pt'],['fburn','burn']].forEach(([i,k])=>{$(i).value=aims[k]||'';$(i).oninput=()=>{const n=num($(i).value);if(k==='burn'&&live()){watch.burn=n;store.set('watch',watch)}else{aims[k]=n;store.set('aims',aims)}soon()}});
-$('fadd').onclick=async()=>{const k=num($('fk').value);if(!k)return say('Enter the calories.');if(k>10000||num($('fp').value)>1000)return say('Those numbers look too high. Check them.');const f={id:'f'+Date.now(),date:today(),t:$('fwhat').value.trim(),k,p:num($('fp').value)};
+$('fadd').onclick=async()=>{const k=num($('fk').value);if(!k)return say('Enter the calories.');if(k>10000||num($('fp').value)>1000)return say('Those numbers look too high. Check them.');const f={id:'f'+Date.now(),date:fday,t:$('fwhat').value.trim(),k,p:num($('fp').value)};
  try{await db.doc('food/'+f.id).set(f);if(!items.some(i=>i.id===f.id))items=[...items,f];['fwhat','fk','fp'].forEach(i=>$(i).value='');drawFood()}catch{say('Could not save that. This phone may be out of storage.')}};
+$('fdate').onchange=()=>{const d=$('fdate').value;if(!d||d>today()){$('fdate').value=fday;return say('Pick today or an earlier day.')}fday=d;drawFood()};
+$('frec').onclick=e=>{const i=items.find(x=>x.id===e.target.dataset.id);if(!i)return;$('fwhat').value=i.t;$('fk').value=Math.round(i.k);$('fp').value=Math.round(i.p)||'';say('Filled in. Tap Add food.')};
 $('flist').onclick=async e=>{const id=e.target.dataset.id;if(!id)return;try{await db.doc('food/'+id).delete();items=items.filter(i=>i.id!==id);drawFood()}catch{say('Could not remove it. Try again.')}};
 
 // ---------- body weight: one document per day ----------
 let kgs=[];
-const trend=sl=>{const g=me?.goal||'keep';return g==='gain'?(sl<.5?'That is slow for building muscle. Eating a little more usually helps.':sl>2?'That is quick, so some of it is probably fat.':'That is a good pace for building muscle.'):g==='lose'?(sl>-.5?'Not much change so far.':sl<-4?'That is fast. Losing more than about 1 kg a week costs muscle, so eat a bit more.':'That is a steady pace.'):Math.abs(sl)<=.5?'That is steady.':'Your weight is moving more than you planned.'};
+const trend=x=>{const sl=Math.round(x*10)/10,g=me?.goal||'keep';return g==='gain'?(sl<.5?'That is slow for building muscle. Eating a little more usually helps.':sl>2?'That is quick, so some of it is probably fat.':'That is a good pace for building muscle.'):g==='lose'?(sl>-.5?'Not much change so far.':sl<-4?'That is fast. Losing more than about 1 kg a week costs muscle, so eat a bit more.':'That is a steady pace.'):Math.abs(sl)<=.5?'That is steady.':'Your weight is moving more than you planned.'};
+const dayNo=s=>{const[y,m,d]=s.split('-');return Date.UTC(y,m-1,d)/864e5};
+function chart(svg,a){ // a: one {date, v} per day, oldest first
+ const n=a.length;svg.style.display=n>1?'block':'none';const W=svg.clientWidth;if(n<2||!W)return;
+ const vs=a.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),gap=Math.max(.5,(mx-mn)*.12),x0=dayNo(a[0].date),x1=dayNo(a[n-1].date),X=p=>52+(dayNo(p.date)-x0)/(x1-x0)*(W-72),Y=k=>20+(mx+gap-k)/(mx-mn+2*gap)*160;
+ svg.setAttribute('viewBox','0 0 '+W+' 220');svg.innerHTML=(mn===mx?[mn]:[mn,mx]).map(k=>`<line x1="52" x2="${W-12}" y1="${Y(k)}" y2="${Y(k)}" stroke="#40363a"/><text x="44" y="${Y(k)+5}" fill="#b9aaa8" font-size="14" text-anchor="end">${k1(k)}</text>`).join('')+`<polyline fill="none" stroke="#ff6a55" stroke-width="3" stroke-linejoin="round" points="${a.map(p=>X(p)+','+Y(p.v)).join(' ')}"/>`+a.map(p=>`<circle cx="${X(p)}" cy="${Y(p.v)}" r="4.5" fill="#ff6a55"/>`).join('')+`<text x="52" y="212" fill="#b9aaa8" font-size="14">${esc(nice(a[0].date))}</text><text x="${W-12}" y="212" fill="#b9aaa8" font-size="14" text-anchor="end">${esc(nice(a[n-1].date))}</text>`}
+function drawProg(){
+ const wk=new Date;wk.setDate(wk.getDate()-(wk.getDay()+6)%7);const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),mo=new Date;mo.setDate(mo.getDate()-29);
+ const a=list.filter(w=>w.date>=iso(wk)).length,b=list.filter(w=>w.date>=iso(mo)).length;$('hsum').textContent=list.length?a+(a===1?' workout':' workouts')+' this week, '+b+' in the last 30 days.':'';
+ const c={};list.forEach(w=>w.items.forEach(e=>{if(orm(e))c['_'+e.n]=(c['_'+e.n]||0)+1}));const names=Object.keys(c).sort((x,y)=>c[y]-c[x]).map(x=>x.slice(1)),was=$('pex').value;
+ $('prog').hidden=!names.length;if(!names.length)return;$('pex').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');$('pex').value=names.includes(was)?was:names[0];
+ const n=$('pex').value,by=new Map;[...list].reverse().forEach(w=>w.items.forEach(e=>{const o=e.n===n?orm(e):0;if(o)by.set(w.date,Math.max(o,by.get(w.date)||0))}));
+ const pts=[...by].map(([date,v])=>({date,v})).sort((x,y)=>x.date<y.date?-1:1),f=pts[0],l=pts.at(-1),top=pts.reduce((x,y)=>y.v>x.v?y:x);
+ $('ptext').textContent=pts.length<2?'Estimated 1RM '+k1(l.v)+' kg. The chart starts after your next session with it.':'Estimated 1RM went from '+k1(f.v)+' to '+k1(l.v)+' kg. Best '+k1(top.v)+' kg on '+nice(top.date)+'.';chart($('pchart'),pts)}
+$('pex').onchange=drawProg;
 function drawWeight(){
- const a=[...kgs].sort((x,y)=>x.date<y.date?-1:1),n=a.length,day=s=>{const[y,m,d]=s.split('-');return Date.UTC(y,m-1,d)/864e5};
+ const a=[...kgs].sort((x,y)=>x.date<y.date?-1:1),n=a.length,day=dayNo;
  if(!$('wday').value)$('wday').value=today();
  $('wnow').textContent=n?k1(a[n-1].kg)+' kg':'No weigh-in yet';
  const b=a.filter(w=>day(w.date)>=day(a[n-1].date)-60),m=b.length,span=m?day(b[m-1].date)-day(b[0].date):0;let t='Weigh in the same morning each week. The trend shows after two weigh-ins at least 14 days apart.';
  if(span>=14){const X=b.map(w=>day(w.date)),mx=X.reduce((p,x)=>p+x,0)/m,my=b.reduce((p,w)=>p+w.kg,0)/m,sl=X.reduce((p,x,i)=>p+(x-mx)*(b[i].kg-my),0)/X.reduce((p,x)=>p+(x-mx)**2,0)*30;
   t=(Math.abs(sl)<.05?'Flat':(sl>0?'Up about ':'Down about ')+Math.abs(sl).toFixed(1)+' kg a month')+'. '+(span>=28?trend(sl):'Give it four weeks before changing your food.')}
  $('wtrend').textContent=(n?'Last weighed '+nice(a[n-1].date)+'. ':'')+t+(me?.gw?' Goal '+k1(me.gw)+' kg.':'');
- const svg=$('wchart'),W=svg.clientWidth;svg.style.display=n>1?'block':'none';
- if(n>1&&W){const x0=day(a[0].date),x1=day(a[n-1].date),lo=Math.min(...a.map(w=>w.kg))-.5,hi=Math.max(...a.map(w=>w.kg))+.5,X=w=>44+(day(w.date)-x0)/(x1-x0)*(W-64),Y=k=>20+(hi-k)/(hi-lo)*160;
-  svg.setAttribute('viewBox','0 0 '+W+' 220');svg.innerHTML=[lo+.5,hi-.5].filter((k,i,q)=>!i||k!==q[0]).map(k=>`<line x1="44" x2="${W-12}" y1="${Y(k)}" y2="${Y(k)}" stroke="#40363a"/><text x="36" y="${Y(k)+5}" fill="#b9aaa8" font-size="14" text-anchor="end">${k1(k)}</text>`).join('')+`<polyline fill="none" stroke="#ff6a55" stroke-width="3" stroke-linejoin="round" points="${a.map(w=>X(w)+','+Y(w.kg)).join(' ')}"/>`+a.map(w=>`<circle cx="${X(w)}" cy="${Y(w.kg)}" r="4.5" fill="#ff6a55"/>`).join('')+`<text x="44" y="212" fill="#b9aaa8" font-size="14">${esc(nice(a[0].date))}</text><text x="${W-12}" y="212" fill="#b9aaa8" font-size="14" text-anchor="end">${esc(nice(a[n-1].date))}</text>`}
+ chart($('wchart'),a.map(w=>({date:w.date,v:w.kg})));
  $('wlist').innerHTML=a.reverse().slice(0,30).map(w=>`<div class="ex top"><span>${esc(nice(w.date))}, ${k1(w.kg)} kg</span><button class="x" data-id="${esc(w.date)}">Remove</button></div>`).join('')}
 $('wsave').onclick=async()=>{const kg=num($('wkg').value),date=$('wday').value||today();if(kg<30||kg>250)return say('Enter your weight in kg, like 69.4.');if(date>today())return say('That date is in the future.');
  try{const w={date,kg};await db.doc('weights/'+date).set(w);kgs=[...kgs.filter(x=>x.date!==date),w];$('wkg').value='';drawWeight();say('Weight saved.')}catch{say('Could not save it. This phone may be out of storage.')}};
 $('wlist').onclick=async e=>{const id=e.target.dataset.id;if(!id)return;try{await db.doc('weights/'+id).delete();kgs=kgs.filter(w=>w.date!==id);drawWeight()}catch{say('Could not remove it. Try again.')}};
-let wide=0;const wro=new ResizeObserver(()=>{const w=$('wchart').clientWidth;if(w&&w!==wide&&view()==='weight'){wide=w;drawWeight()}});wro.observe($('weight'));
+let wide=0;new ResizeObserver(()=>{const w=innerWidth;if(w===wide)return;wide=w;if(view()==='weight')drawWeight();if(view()==='history')drawProg()}).observe(document.body);
 
 // ---------- version: add the newest at the top on every release ----------
-const NEWS=[['1.2','30 Dec 2026',['New name: Raj Mode. It was called Gym card.','New crown icon, and the name on your cards.']],['1.1','30 Dec 2026',['Send feedback from Settings.','Version number and this list.']],['1.0','30 Dec 2026',['First version: workouts, story cards, food, body weight, backup.']]],VER=NEWS[0][0];
+const NEWS=[['1.3','30 Dec 2026',['Tick a set to fill in last time\'s numbers and start a rest timer.','Progress charts and personal bests (PB).','Food for earlier days, and one-tap repeat foods.','Typed sets no longer disappear with one tap.','The running timer shows minutes and keeps the screen on.']],['1.2','30 Dec 2026',['New name: Raj Mode. It was called Gym card.','New crown icon, and the name on your cards.']],['1.1','30 Dec 2026',['Send feedback from Settings.','Version number and this list.']],['1.0','30 Dec 2026',['First version: workouts, story cards, food, body weight, backup.']]],VER=NEWS[0][0];
 $('newl').innerHTML=NEWS.map(([v,d,l])=>`<p>Version ${v}, ${d}<br>${l.map(esc).join('<br>')}</p>`).join('');
 const phone=()=>{const u=navigator.userAgent,m=u.match(/(?:CriOS|FxiOS|SamsungBrowser|Chrome|Firefox|Version)\/(\d+)/),b=/CriOS|Chrome/.test(u)&&!/Samsung/.test(u)?'Chrome':/SamsungBrowser/.test(u)?'Samsung Internet':/Firefox|FxiOS/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'browser';return(/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':'Computer')+', '+b+(m?' '+m[1]:'')+(home?', home screen app':', browser tab')};
 $('fbs').onclick=async()=>{const t=$('fbt').value.trim();if(!t)return say('Write a message first.');
@@ -325,13 +365,13 @@ $('instb').onclick=async()=>{await ask?.prompt();$('instb').hidden=true};
 function drawSet(){
  $('sh').textContent=me?'Settings':'Set up Raj Mode';$('intro').hidden=!!me;$('sgo').hidden=!!me;$('sswap').hidden=$('more').hidden=$('wipe').hidden=$('fb').hidden=$('news').hidden=$('bout').hidden=!me;if(me){store.set('ver',VER);$('upd').hidden=true}about();
  $('inst').hidden=home||!(inApp||ios);$('inst').textContent=inApp?'You are inside another app. Open this page in '+(ios?'Safari':'Chrome')+' first, or what you save here can get lost.':'Before you start: in Safari tap Share, then Add to Home Screen, and open Raj Mode from there. What you type in Safari does not move to the home screen app.';
- $('sname').value=$('who').value;$('sgoal').value=me?.goal||'gain';if(document.activeElement!==$('sgw'))$('sgw').value=me?.gw||'';
+ $('sname').value=$('who').value;$('sgoal').value=me?.goal||'gain';$('srest').value=String(store.get('rest',90));if(document.activeElement!==$('sgw'))$('sgw').value=me?.gw||'';
  const names=Object.keys(plans.s);
  $('sdays').innerHTML=DAYS.map((d,i)=>[d,i]).slice(1).concat([['Sunday',0]]).map(([d,i])=>`<label>${d}<select data-d="${i}"><option value="">Rest</option>${names.map(n=>`<option${plans.d[i]===n?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`).join('');
  $('sses').innerHTML=names.map(n=>`<div class="ex"><div class="top"><h2>${esc(n)}</h2><button class="x" data-s="${esc(n)}">Remove</button></div><p>${plans.s[n].map(e=>esc(e[0])+' × '+e[1]).join(', ')||'No exercises yet.'}</p></div>`).join('')||'<p>No sessions yet. Add one below.</p>';
  const b=store.get('backup',0);$('blast').textContent=me?(b?'Last backup: '+nice(b)+'. ':'No backup yet. ')+'Save one every few weeks, in Files, Drive or a message to yourself.':'Moving from another phone? Pick your backup file here.'}
 const saveMe=()=>{if(me){me={goal:$('sgoal').value,gw:num($('sgw').value)};store.set('me',me)}};
-$('sname').oninput=()=>{$('who').value=$('sname').value;store.set('who',$('sname').value)};$('sgoal').onchange=saveMe;$('sgw').oninput=saveMe;
+$('sname').oninput=()=>{$('who').value=$('sname').value;store.set('who',$('sname').value)};$('sgoal').onchange=saveMe;$('srest').onchange=()=>store.set('rest',+$('srest').value);$('sgw').oninput=saveMe;
 const idle=()=>!sets(draft)&&!draft.id&&!draft.start,redraft=()=>{if(idle())draft=fresh();drawLog()};
 $('sgo').onclick=()=>{if(!canSave)return say('Nothing can be saved in this browser yet. See the note above.');me={};store.set('ver',VER);saveMe();plans=starter($('splan').value);savePlans();redraft();navigator.storage?.persist?.().catch(()=>{});Object.keys(plans.s).length?location.hash==='#log'?show():location.hash='log':drawSet()};
 const twice=(b,t,f)=>{const o=b.textContent;b.onclick=()=>{if(b.textContent===t)return b.textContent=o,f();b.textContent=t;setTimeout(()=>b.textContent=o,3500)}};
@@ -358,11 +398,11 @@ $('bin').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.valu
 
 const VIEWS=['log','card','food','weight','history','settings'];
 const view=()=>{const h=location.hash.slice(1);return!me?'settings':VIEWS.includes(h)?h:'log'};
-function show(){const v=view();for(const i of VIEWS)$(i).hidden=i!==v;document.querySelector('nav').hidden=!me;document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);v==='food'?drawFood():v==='weight'?drawWeight():v==='settings'?drawSet():paint()}
-addEventListener('hashchange',show);
+function show(){const v=view();for(const i of VIEWS)$(i).hidden=i!==v;document.querySelector('nav').hidden=!me;document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);v==='food'?drawFood():v==='weight'?drawWeight():v==='settings'?drawSet():v==='history'?drawProg():paint()}
+addEventListener('hashchange',()=>{if(Date.now()-said>1500)$('msg').hidden=true;show()});
 function reload(){list=order(load('workouts'));items=load('food');kgs=load('weights');if(cur)cur=list.find(w=>w.id===cur.id)||null;picks()}
 addEventListener('storage',()=>{reload();if(view()!=='log'&&view()!=='settings')show()});
-let day=today();addEventListener('visibilitychange',()=>{if(document.hidden||day===today())return;day=today();$('wday').value='';redraft();show()});
+let day=today();addEventListener('visibilitychange',()=>{clock();awake();if(document.hidden||day===today())return;day=today();fday=day;$('wday').value='';redraft();show()});
 const canSave=(()=>{try{localStorage.setItem('gc-test','1');localStorage.removeItem('gc-test');return true}catch{return false}})();$('blocked').hidden=canSave;
 addEventListener('error',()=>say('Something went wrong. What you saved is still here. Close Raj Mode and open it again.'));
 $('upd').hidden=!me||store.get('ver','1.0')===VER;
