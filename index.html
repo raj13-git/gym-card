@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Gym card</title>
+<title>Raj Mode</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Log gym sessions, food and body weight, and turn them into story cards. Works offline. Your data stays on your phone.">
 <meta name="theme-color" content="#171314">
-<meta name="apple-mobile-web-app-title" content="Gym card">
+<meta name="apple-mobile-web-app-title" content="Raj Mode">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <style>
 :root{--bg:#171314;--pan:#231d1e;--line:#40363a;--ink:#fff6f3;--dim:#b9aaa8;--hot:#ff6a55}
@@ -26,6 +26,9 @@ button.x{border:0;background:none;color:var(--dim);width:auto;font-weight:500}
 label{display:block;font-size:14px;color:var(--dim)}
 label input,label select,label textarea{color:var(--ink);font-size:16px;margin-top:4px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0;align-items:end}
+section{scroll-margin-top:20px}
+.row.wide>:first-child{grid-column:1/-1}
+@media(max-width:470px){.row:not(.wide)>:last-child:nth-child(odd){grid-column:1/-1}}
 .ex p{white-space:pre-wrap}
 .ex .sg{color:var(--hot);padding-left:0;text-align:left}
 .ex{border-top:1px solid var(--line);padding:14px 0}
@@ -45,7 +48,7 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 </style></head><body>
 <main>
 <section id="log"><div class="top"><h1>Log workout</h1><a class="link" href="#settings">Settings</a></div>
-<p class="note" id="upd" hidden>Gym card was updated. <a class="link" href="#settings">See what's new</a></p>
+<p class="note" id="upd" hidden>Raj Mode was updated. <a class="link" href="#settings">See what's new</a></p>
 <p class="note" id="due" hidden>It is time for a backup. If you lose this phone, your workouts go with it. <a class="link" href="#settings">Back up in Settings</a></p>
 <div class="row"><label>Session<select id="ses"></select></label><label>Date<input id="date" type="date"></label><label>Minutes<input id="mins" inputmode="numeric" placeholder="e.g. 70"></label></div>
 <button id="timer">Start timer</button>
@@ -59,7 +62,7 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 <section id="card" hidden><h1>Story card</h1>
 <img id="shot" alt="Your workout card">
 <p id="cnote"></p>
-<div class="row"><label>Workout<select id="pick"></select></label><label>Title on card<input id="ttl" placeholder="Automatic"></label><label>Name on card<input id="who" maxlength="22"></label></div>
+<div class="row wide"><label>Workout<select id="pick"></select></label><label>Title on card<input id="ttl" placeholder="Automatic"></label><label>Name on card<input id="who" maxlength="22"></label></div>
 <div class="opts"></div></section>
 
 <section id="food" hidden><h1>Food today</h1>
@@ -81,14 +84,14 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 
 <section id="settings" hidden><h1 id="sh">Settings</h1>
 <p id="intro">Log your gym sessions and turn them into story cards. There is no account. What you enter is kept only on this phone.</p>
-<p class="note" id="blocked" hidden>This browser is not letting Gym card save anything. Leave private browsing, or allow site data for this page, then reopen it.</p><p class="note" id="inst" hidden></p><button id="instb" hidden>Install the app</button>
+<p class="note" id="blocked" hidden>This browser is not letting Raj Mode save anything. Leave private browsing, or allow site data for this page, then reopen it.</p><p class="note" id="inst" hidden></p><button id="instb" hidden>Install the app</button>
 <div class="row"><label>Your name<input id="sname" maxlength="22" autocomplete="given-name"></label><label>Goal<select id="sgoal"><option value="gain">Build muscle</option><option value="lose">Lose weight</option><option value="keep">Stay the same</option></select></label><label>Goal weight, kg<input id="sgw" inputmode="decimal" placeholder="Optional"></label></div>
 <label>Starter plan<select id="splan"></select></label><p id="splanp"></p>
 <button class="go" id="sgo">Start</button><button id="sswap">Switch to this plan</button>
 <div id="more"><div class="sec"><h2>Your week</h2><div class="row" id="sdays"></div></div>
 <div class="sec"><h2>Your sessions</h2><p>To change the exercises, open a session in Log, add or remove what you like, then tap Keep these exercises.</p><div id="sses"></div><div class="row"><label>New session<input id="snew" maxlength="30" placeholder="e.g. Arms"></label><button id="sadd">Add session</button></div></div></div>
 <div class="sec"><h2>Backup</h2><p id="blast"></p><button id="bout" style="margin-bottom:10px">Save a backup file</button><label>Restore from a backup file<input type="file" id="bin" accept=".json,application/json"></label></div>
-<div class="sec" id="fb"><h2>Send feedback</h2><div class="row"><label>What is it about<select id="fbk"><option>Something is broken</option><option>An idea</option><option>Something else</option></select></label></div><label>Your message<textarea id="fbt" rows="4" maxlength="1500" placeholder="What did you tap, and what happened?"></textarea></label><p>Send it to the person who shared Gym card with you. It adds the app version and your phone type, and nothing from your workouts.</p><button id="fbs">Send feedback</button></div>
+<div class="sec" id="fb"><h2>Send feedback</h2><div class="row"><label>What is it about<select id="fbk"><option>Something is broken</option><option>An idea</option><option>Something else</option></select></label></div><label>Your message<textarea id="fbt" rows="4" maxlength="1500" placeholder="What did you tap, and what happened?"></textarea></label><p>Send it to the person who shared Raj Mode with you. It adds the app version and your phone type, and nothing from your workouts.</p><button id="fbs">Send feedback</button></div>
 <div class="sec" id="news"><h2>What's new</h2><div id="newl"></div></div>
 <div class="sec" id="wipe"><button class="x" id="sdel">Delete everything on this phone</button></div></section>
 </main>
@@ -124,6 +127,7 @@ const savePlans=()=>store.set('plans',plans);
 const MUS=['chest','shoulders','triceps','biceps','forearms','back','abs','quads','hamstrings','glutes','calves'];
 let list=[],cur=null,photo=null;
 // ---------- storage: everything stays in this browser ----------
+// The app was first called Gym card. The gc- keys and the gym-card mark in backup files must stay, or people lose their data.
 const KEY={workouts:'id',food:'id',weights:'date'};
 const load=c=>{const raw=(()=>{try{return localStorage.getItem('gc-'+c)}catch{return null}})();if(!raw)return[];try{const a=JSON.parse(raw);if(!Array.isArray(a))throw 0;return a.map(CLEAN[c]).filter(Boolean)}catch{try{localStorage.setItem('gc-damaged-'+c,raw);localStorage.removeItem('gc-'+c)}catch{}return[]}};
 const put=(c,a)=>localStorage.setItem('gc-'+c,JSON.stringify(a)); // throws when the phone is out of space
@@ -209,7 +213,7 @@ function workoutCard(w,sample){
  const g=groups(w),items=w.items.filter(e=>done(e).length),[,m]=mk(9,9);
  const name=$('ttl').value.trim()||g.main.slice(0,3).map(x=>x[0].toUpperCase()+x.slice(1)).join(' + ')||'Workout',tl=wrap(m,name,F(88,600),920);
  const rows=items.map(e=>wrap(m,line(e),F(34,400),640).slice(0,3)),y0=820+tl.length*96;
- const H=y0+60+rows.reduce((a,r)=>a+72+r.length*42+18,0)+90,[v,c]=base(H);
+ const H=y0+60+rows.reduce((a,r)=>a+72+r.length*42+18,0)+125,[v,c]=base(H);
  const cnt=k=>items.reduce((a,e)=>a+(k.includes(mus(e)[0])?done(e).length:0),0),back=cnt(['back','hamstrings','glutes'])>cnt(['chest','abs','quads']);
  figure(c,325,95,2.35,new Set(g.main),g.also,back);
  T(c,nice(w.date),1000,120,F(36,400),GREY,'right');
@@ -220,9 +224,9 @@ function workoutCard(w,sample){
  items.forEach((e,i)=>{const o=orm(e),p=before(w,e.n),po=p?orm(p):0,up=o&&po?(o/po-1)*100:0;
   T(c,fit(c,e.n,F(42,600),700),80,y,F(42,600));if(up>=.05)T(c,'+'+up.toFixed(1)+'%',1000,y,F(42,600),HOT,'right');
   rows[i].forEach((r,j)=>T(c,r,80,y+46+j*42,F(34,400),GREY));if(o)T(c,'1RM '+k1(o)+' kg',1000,y+46,F(34,400),GREY,'right');y+=72+rows[i].length*42+18});
- T(c,sample?'Sample numbers':who(),540,H-50,F(34,500),sample?HOT:GREY,'center');return v}
+ T(c,sample?'Sample numbers':fit(c,who(),F(34,500),600),80,H-70,F(34,500),GREY);T(c,'RAJ MODE',1000,H-70,F(34,700),HOT,'right');return v}
 function foodCard(){
- const s=ftot(),[v,c]=base(1500),left=s.tar-s.k,mx=Math.max(s.k,s.burn,s.tar,1),tilt=Math.max(-.07,Math.min(.07,(s.burn-s.k)/mx*.16));
+ const s=ftot(),[v,c]=base(1590),left=s.tar-s.k,mx=Math.max(s.k,s.burn,s.tar,1),tilt=Math.max(-.07,Math.min(.07,(s.burn-s.k)/mx*.16));
  T(c,nice(today()),1000,120,F(36,400),GREY,'right');T(c,who(),80,120,F(36,600));
  c.save();c.translate(540,700);c.rotate(tilt);
  for(let r=0;r<3;r++)for(let x=-370;x<=370;x+=13){c.globalAlpha=.6;c.fillStyle='#fff';c.beginPath();c.arc(x,r*9,2.2,0,7);c.fill()}
@@ -230,7 +234,7 @@ function foodCard(){
  c.restore();c.globalAlpha=1;c.strokeStyle='#fff';c.lineWidth=5;c.lineJoin='round';c.beginPath();c.moveTo(540,732);c.lineTo(578,798);c.lineTo(502,798);c.closePath();c.stroke();
  T(c,'Eaten '+fmt(s.k),325,850,F(36,500),'#fff','center');T(c,(live()?'Burned so far ':s.burn?'Burned about ':'Burned not set')+(s.burn?fmt(s.burn):''),755,850,F(36,400),GREY,'center');
  T(c,!s.tar?fmt(s.k)+' kcal eaten':left>=0?fmt(left)+' kcal to go':fmt(-left)+' kcal over',80,1040,F(88,600));
- [['Target',s.tar?fmt(s.tar)+' kcal':'Not set'],['Eaten',fmt(s.k)+' kcal'],['Protein',fmt(s.p)+(s.pt?' of '+fmt(s.pt):'')+' g']].forEach(([a,b],i)=>{const y=1175+i*108;c.fillStyle='#3a3033';c.fillRect(80,y-66,920,2);T(c,a,80,y,F(42,500));T(c,b,1000,y,F(42,400),'#c9bdbf','right')});return v}
+ [['Target',s.tar?fmt(s.tar)+' kcal':'Not set'],['Eaten',fmt(s.k)+' kcal'],['Protein',fmt(s.p)+(s.pt?' of '+fmt(s.pt):'')+' g']].forEach(([a,b],i)=>{const y=1175+i*108;c.fillStyle='#3a3033';c.fillRect(80,y-66,920,2);T(c,a,80,y,F(42,500));T(c,b,1000,y,F(42,400),'#c9bdbf','right')});T(c,'RAJ MODE',1000,1520,F(34,700),HOT,'right');return v}
 function compose(card){if(!photo||opt.mode!=='photo')return card;const[v,c]=mk(1080,1920),z=Math.max(1080/photo.width,1920/photo.height);c.drawImage(photo,540-photo.width*z/2,960-photo.height*z/2,photo.width*z,photo.height*z);const q=Math.min(opt.size/100*1080/card.width,1800/card.height),w=card.width*q,h=card.height*q;c.drawImage(card,540-w/2,(1920-h)*opt.pos/100,w,h);return v}
 const SAMPLE=()=>({id:'s',date:today(),mins:72,items:[['Bench press',60,[8,8,7,7]],['Overhead press',35,[10,9,8]],['Lateral raise',10,[15,15,14]],['Triceps pushdown',25,[12,12,11]]].map(([n,kg,r])=>({n,m:EX[n],sets:r.map(x=>({kg,r:x}))}))});
 // share sheet on phones, plain download elsewhere
@@ -248,7 +252,7 @@ document.querySelectorAll('.opts').forEach((o,i)=>{o.innerHTML=`<label>Your phot
  $('ph'+i).onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=new Image;im.src=URL.createObjectURL(f);try{await im.decode();photo=im;opt.mode='photo';syncOpt();paint()}catch{say('That photo could not be opened. Try a JPEG or a screenshot of it.')}};
  $('sz'+i).oninput=e=>{opt.size=+e.target.value;syncOpt();soon()};$('ps'+i).oninput=e=>{opt.pos=+e.target.value;syncOpt();soon()};
  $('md'+i).onclick=()=>{opt.mode=opt.mode==='photo'?'card':'photo';syncOpt();paint()};
- $('dl'+i).onclick=()=>{const b=blobs[i?'fshot':'shot'];if(b)give(b.b,'gym-card-'+today()+'.png')}});
+ $('dl'+i).onclick=()=>{const b=blobs[i?'fshot':'shot'];if(b)give(b.b,'raj-mode-'+today()+'.png')}});
 function syncOpt(){for(const i of[0,1]){$('sz'+i).value=opt.size;$('ps'+i).value=opt.pos;$('md'+i).textContent=opt.mode==='photo'?'Card without photo':'Card on photo';$('md'+i).parentNode.hidden=!photo}}
 $('who').value=store.get('who','');$('who').oninput=()=>{store.set('who',$('who').value);$('sname').value=$('who').value;soon()};$('ttl').oninput=soon;
 function picks(){const a=cur&&!list.some(w=>w.id===cur.id)?[cur,...list]:list;$('pick').innerHTML=a.map(w=>`<option value="${esc(w.id)}">${esc(nice(w.date))}, ${esc(w.ses)}</option>`).join('')||'<option>None saved yet</option>';if(cur)$('pick').value=cur.id;
@@ -302,13 +306,13 @@ $('wlist').onclick=async e=>{const id=e.target.dataset.id;if(!id)return;try{awai
 let wide=0;const wro=new ResizeObserver(()=>{const w=$('wchart').clientWidth;if(w&&w!==wide&&view()==='weight'){wide=w;drawWeight()}});wro.observe($('weight'));
 
 // ---------- version: add the newest at the top on every release ----------
-const NEWS=[['1.1','30 Dec 2026',['Send feedback from Settings.','Version number and this list.']],['1.0','30 Dec 2026',['First version: workouts, story cards, food, body weight, backup.']]],VER=NEWS[0][0];
+const NEWS=[['1.2','30 Dec 2026',['New name: Raj Mode. It was called Gym card.','New crown icon, and the name on your cards.']],['1.1','30 Dec 2026',['Send feedback from Settings.','Version number and this list.']],['1.0','30 Dec 2026',['First version: workouts, story cards, food, body weight, backup.']]],VER=NEWS[0][0];
 $('newl').innerHTML=NEWS.map(([v,d,l])=>`<p>Version ${v}, ${d}<br>${l.map(esc).join('<br>')}</p>`).join('');
 const phone=()=>{const u=navigator.userAgent,m=u.match(/(?:CriOS|FxiOS|SamsungBrowser|Chrome|Firefox|Version)\/(\d+)/),b=/CriOS|Chrome/.test(u)&&!/Samsung/.test(u)?'Chrome':/SamsungBrowser/.test(u)?'Samsung Internet':/Firefox|FxiOS/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'browser';return(/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':'Computer')+', '+b+(m?' '+m[1]:'')+(home?', home screen app':', browser tab')};
 $('fbs').onclick=async()=>{const t=$('fbt').value.trim();if(!t)return say('Write a message first.');
- const text='Gym card feedback\n'+$('fbk').value+': '+t+'\n\nVersion '+VER+', '+phone();
+ const text='Raj Mode feedback\n'+$('fbk').value+': '+t+'\n\nVersion '+VER+', '+phone();
  if(navigator.share){try{await navigator.share({text});$('fbt').value='';return say('Thank you.')}catch(e){if(e.name==='AbortError')return}}
- try{await navigator.clipboard.writeText(text);say('Copied. Paste it in a message to the person who shared Gym card with you.')}catch{$('fbt').value=text;$('fbt').select();say('Copy this text and send it in a message.')}};
+ try{await navigator.clipboard.writeText(text);say('Copied. Paste it in a message to the person who shared Raj Mode with you.')}catch{$('fbt').value=text;$('fbt').select();say('Copy this text and send it in a message.')}};
 
 // ---------- settings, first use, backup ----------
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -319,8 +323,8 @@ const inApp=/Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent),ios=/iPhone|
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('instb').hidden=false});
 $('instb').onclick=async()=>{await ask?.prompt();$('instb').hidden=true};
 function drawSet(){
- $('sh').textContent=me?'Settings':'Set up Gym card';$('intro').hidden=!!me;$('sgo').hidden=!!me;$('sswap').hidden=$('more').hidden=$('wipe').hidden=$('fb').hidden=$('news').hidden=$('bout').hidden=!me;if(me){store.set('ver',VER);$('upd').hidden=true}about();
- $('inst').hidden=home||!(inApp||ios);$('inst').textContent=inApp?'You are inside another app. Open this page in '+(ios?'Safari':'Chrome')+' first, or what you save here can get lost.':'Before you start: in Safari tap Share, then Add to Home Screen, and open Gym card from there. What you type in Safari does not move to the home screen app.';
+ $('sh').textContent=me?'Settings':'Set up Raj Mode';$('intro').hidden=!!me;$('sgo').hidden=!!me;$('sswap').hidden=$('more').hidden=$('wipe').hidden=$('fb').hidden=$('news').hidden=$('bout').hidden=!me;if(me){store.set('ver',VER);$('upd').hidden=true}about();
+ $('inst').hidden=home||!(inApp||ios);$('inst').textContent=inApp?'You are inside another app. Open this page in '+(ios?'Safari':'Chrome')+' first, or what you save here can get lost.':'Before you start: in Safari tap Share, then Add to Home Screen, and open Raj Mode from there. What you type in Safari does not move to the home screen app.';
  $('sname').value=$('who').value;$('sgoal').value=me?.goal||'gain';if(document.activeElement!==$('sgw'))$('sgw').value=me?.gw||'';
  const names=Object.keys(plans.s);
  $('sdays').innerHTML=DAYS.map((d,i)=>[d,i]).slice(1).concat([['Sunday',0]]).map(([d,i])=>`<label>${d}<select data-d="${i}"><option value="">Rest</option>${names.map(n=>`<option${plans.d[i]===n?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`).join('');
@@ -338,12 +342,12 @@ $('sses').onclick=e=>{const n=e.target.dataset.s;if(n===undefined)return;if(e.ta
 $('sadd').onclick=()=>{const n=$('snew').value.trim();if(!n||n==='Empty'||n==='__proto__')return say('Type a name for the session.');if(plans.s[n])return say('You already have a session with that name.');plans.s[n]=[];savePlans();$('snew').value='';drawLog();drawSet()};
 const due=()=>{const b=store.get('backup','');$('due').hidden=list.filter(w=>w.date>b).length<12};
 $('bout').onclick=async()=>{const d={app:'gym-card',v:1,saved:today(),who:$('who').value,me,plans,aims,workouts:load('workouts'),food:load('food'),weights:load('weights')};
- if(await give(new Blob([JSON.stringify(d)],{type:'application/json'}),'gym-card-backup-'+today()+'.json')){store.set('backup',today());drawSet();due()}};
+ if(await give(new Blob([JSON.stringify(d)],{type:'application/json'}),'raj-mode-backup-'+today()+'.json')){store.set('backup',today());drawSet();due()}};
 // a backup file can come from anyone, so only known fields of the right kind get in
 const okDate=d=>{if(!/^20\d\d-\d\d-\d\d$/.test(d))return false;const[y,m,n]=d.split('-').map(Number),t=new Date(y,m-1,n);return t.getMonth()===m-1&&t.getDate()===n},str=(v,n)=>String(v??'').slice(0,n),arr=v=>Array.isArray(v)?v:[],mm=m=>str(m,60).split(' ').filter(x=>x==='t'||MUS.includes(x)).join(' ');
 const CLEAN={workouts:w=>w&&okDate(w.date)&&w.id&&{id:str(w.id,40).replace(/\//g,'_'),ses:str(w.ses,30),date:w.date,mins:num(w.mins),at:num(w.at),items:arr(w.items).slice(0,40).map(e=>({n:str(e?.n,60),m:mm(e?.m),sets:arr(e?.sets).slice(0,40).map(x=>({kg:num(x?.kg),r:num(x?.r)}))}))},
  food:f=>f&&okDate(f.date)&&f.id&&{id:str(f.id,40).replace(/\//g,'_'),date:f.date,t:str(f.t,120),k:num(f.k),p:num(f.p)},weights:w=>w&&okDate(w.date)&&num(w.kg)&&{date:w.date,kg:num(w.kg)}};
-$('bin').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';let d;try{d=JSON.parse(await f.text());if(d?.app!=='gym-card')throw 0}catch{return say('That is not a Gym card backup file.')}
+$('bin').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';let d;try{d=JSON.parse(await f.text());if(d?.app!=='gym-card')throw 0}catch{return say('That is not a Raj Mode backup file.')}
  try{let n=0,all=0;for(const c in KEY){const m=new Map(load(c).map(x=>[x[KEY[c]],x]));arr(d[c]).map(CLEAN[c]).filter(Boolean).forEach(x=>{m.set(x[KEY[c]],x);all++;if(c==='workouts')n++});put(c,[...m.values()]);localStorage.removeItem('gc-damaged-'+c)}
   if(!all&&!d.plans)return say('There is nothing to restore in that file.');
   if(okDate(d.saved)&&d.saved<=today()&&d.saved>store.get('backup',''))store.set('backup',d.saved);
@@ -360,7 +364,7 @@ function reload(){list=order(load('workouts'));items=load('food');kgs=load('weig
 addEventListener('storage',()=>{reload();if(view()!=='log'&&view()!=='settings')show()});
 let day=today();addEventListener('visibilitychange',()=>{if(document.hidden||day===today())return;day=today();$('wday').value='';redraft();show()});
 const canSave=(()=>{try{localStorage.setItem('gc-test','1');localStorage.removeItem('gc-test');return true}catch{return false}})();$('blocked').hidden=canSave;
-addEventListener('error',()=>say('Something went wrong. What you saved is still here. Close Gym card and open it again.'));
+addEventListener('error',()=>say('Something went wrong. What you saved is still here. Close Raj Mode and open it again.'));
 $('upd').hidden=!me||store.get('ver','1.0')===VER;
 reload();drawLog();due();show();
 if(['workouts','food','weights'].some(c=>store.get('damaged-'+c,null)!==null||(()=>{try{return localStorage.getItem('gc-damaged-'+c)}catch{return null}})()))say('Some saved data could not be read. Restore your last backup in Settings.');
