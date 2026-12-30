@@ -186,7 +186,9 @@
         </div>
         <div class="rec" id="frec"></div>
         <button class="go" id="fadd">Add food</button>
+        <button id="fcopy" hidden></button>
         <div id="flist"></div>
+        <p id="favg"></p>
         <details>
           <summary>Paste numbers from your watch</summary>
           <div class="watch"></div>
@@ -226,11 +228,35 @@
         </div>
         <button class="go" id="wsave">Save weight</button>
         <div id="wlist"></div>
+        <div class="sec">
+          <h2>Measurements</h2>
+          <div class="row">
+            <label>
+              Where
+              <select id="cof"></select>
+            </label>
+            <label>
+              Size, cm
+              <input id="ccm" inputmode="decimal">
+            </label>
+            <label>
+              Date
+              <input id="cday" type="date">
+            </label>
+          </div>
+          <button id="csave">Save measurement</button>
+          <div id="clist"></div>
+        </div>
       </section>
 
       <section id="history" hidden>
         <h1>History</h1>
         <p id="hsum"></p>
+        <div id="totals" hidden>
+          <div id="cal" role="img"></div>
+          <p id="htotal"></p>
+          <button id="hmonth">Make a card for the month</button>
+        </div>
         <div id="mw"></div>
         <div id="prog">
           <label>
@@ -239,7 +265,12 @@
           </label>
           <p id="ptext"></p>
           <svg id="pchart" height="220" style="display:block;width:100%" role="img" aria-label="Estimated 1RM over time"></svg>
+          <div id="prec"></div>
         </div>
+        <label>
+          Show
+          <select id="hfil"></select>
+        </label>
         <div id="hist"></div>
       </section>
 
@@ -275,6 +306,13 @@
             </select>
           </label>
           <label>
+            Beep when rest ends
+            <select id="sbeep">
+              <option value="0">Off</option>
+              <option value="1">On</option>
+            </select>
+          </label>
+          <label>
             Goal weight, kg
             <input id="sgw" inputmode="decimal" placeholder="Optional">
           </label>
@@ -307,14 +345,16 @@
               </label>
               <button id="sadd">Add session</button>
             </div>
+            <button id="splans">Share my plan with a friend</button>
           </div>
         </div>
         <div class="sec">
           <h2>Backup</h2>
           <p id="blast"></p>
           <button id="bout" style="margin-bottom:10px">Save a backup file</button>
+          <button id="stable" style="margin-bottom:10px">Save workouts as a table (CSV)</button>
           <label>
-            Restore from a backup file
+            Restore a backup, or open a plan from a friend
             <input type="file" id="bin" accept=".json,application/json">
           </label>
         </div>

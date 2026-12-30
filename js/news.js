@@ -1,5 +1,14 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['1.5', '30 Dec 2026', [
+    'More, under each exercise: warm-up sets, swap when a machine is taken, own rest time, move up or down.',
+    'A card for your whole month.',
+    'History: training calendar, weeks in a row, totals and records.',
+    'Body measurements, and when you reach your goal weight.',
+    'Food: weekly average, and copy the last day.',
+    'Share your plan with a friend, or save your workouts as a table.',
+    'A beep when your rest ends. Turn it on in Settings.',
+  ]],
   ['1.4.1', '30 Dec 2026', [
     'A button to update when a new version is ready.',
   ]],

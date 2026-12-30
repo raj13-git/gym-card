@@ -1,0 +1,172 @@
+// Sums about workouts. Nothing here touches the screen or the storage.
+import { EX, MUS } from './exercises.js';
+import { k1, num, pad } from './helpers.js';
+
+// ===== One exercise =====
+export const mus = (e) => (e.m || EX[e.n] || '').split(' ').filter((m) => m && m !== 't');
+export const timed = (e) => /\bt\b/.test(e.m || EX[e.n] || '');
+export const done = (e) => e.sets.map((s) => ({ kg: num(s.kg), r: num(s.r) })).filter((s) => s.r);
+const setMax = (s) => s.kg ? (s.r === 1 ? s.kg : s.kg * (1 + s.r / 30)) : 0;
+export const orm = (e) => timed(e) ? 0 : Math.max(0, ...done(e).map(setMax));
+const lifted = (e) => timed(e) ? 0 : done(e).reduce((sum, s) => sum + s.kg * s.r, 0);
+
+export function line(e) {
+  const g = [];
+  done(e).forEach((s) => {
+    const l = g[g.length - 1];
+    l && l.kg === s.kg ? l.r.push(s.r) : g.push({ kg: s.kg, r: [s.r] });
+  });
+  const u = timed(e) ? ' s' : '';
+  return g.map((x) => (x.kg ? k1(x.kg) + ' kg × ' : u ? '' : 'Bodyweight × ') + x.r.join(', ') + u)
+    .join('   ');
+}
+
+// Lighter sets to do first, from the weight of the first real set.
+export function warmUp(e, kg) {
+  if (timed(e) || kg < 30) return '';
+  const barbell = /barbell|squat|bench|deadlift|overhead press|rdl|romanian/i.test(e.n) &&
+    !/\bDB\b|smith|goblet|bulgarian|single/i.test(e.n);
+  const step = /\bDB\b/.test(e.n) ? 2 : 2.5, out = barbell ? ['Empty bar × 10'] : [];
+  let last = barbell ? 20 : 0;
+  for (const [part, reps] of [[.5, 8], [.7, 5], [.85, 2]]) {
+    const w = Math.round(kg * part / step) * step;
+    if (w <= last || w >= kg) continue;
+    out.push(k1(w) + ' kg × ' + reps);
+    last = w;
+  }
+  return out.join(', ');
+}
+
+// Other exercises for the same main muscle, when a machine is taken.
+export const swaps = (e, taken) =>
+  Object.keys(EX).filter((n) =>
+    EX[n].split(' ')[0] === mus(e)[0] && !taken.some((t) => t.toLowerCase() === n.toLowerCase())
+  );
+
+// ===== One workout =====
+export const vol = (w) => w.items.reduce((sum, e) => sum + lifted(e), 0);
+export const sets = (w) => w.items.reduce((sum, e) => sum + done(e).length, 0);
+
+// ===== Many workouts =====
+export const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+export const parseDay = (s) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+export function monday(day) {
+  const d = parseDay(day);
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return d;
+}
+
+// Weeks in a row with a workout. A week that has only just started does not break the run.
+export function weekStreak(list, now) {
+  const weeks = new Set(list.map((w) => iso(monday(w.date)))), d = monday(now);
+  if (!weeks.has(iso(d))) d.setDate(d.getDate() - 7);
+  let n = 0;
+  while (weeks.has(iso(d))) {
+    n++;
+    d.setDate(d.getDate() - 7);
+  }
+  return n;
+}
+
+// One entry a day, Monday first, for the weeks up to this one.
+export function calendar(list, now, weeks) {
+  const count = {}, d = monday(now), out = [];
+  list.forEach((w) => count[w.date] = (count[w.date] || 0) + sets(w));
+  d.setDate(d.getDate() - 7 * (weeks - 1));
+  for (let i = 0; i < weeks * 7; i++) {
+    const date = iso(d);
+    out.push({ date, sets: count[date] || 0, future: date > now });
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+
+// The last day each main muscle was trained.
+export function lastTrained(list) {
+  const last = {};
+  list.forEach((w) =>
+    w.items.forEach((e) => {
+      const m = mus(e)[0];
+      if (MUS.includes(m) && done(e).length && !(last[m] >= w.date)) last[m] = w.date;
+    })
+  );
+  return last;
+}
+
+export function records(list, name) {
+  let heavy = null, reps = null, total = null;
+  [...list].reverse().forEach((w) =>
+    w.items.filter((e) => e.n === name && !timed(e)).forEach((e) => {
+      done(e).forEach((s) => {
+        if (!heavy || s.kg > heavy.kg || s.kg === heavy.kg && s.r > heavy.r) heavy = { ...s, date: w.date };
+        if (!reps || s.r > reps.r || s.r === reps.r && s.kg > reps.kg) reps = { ...s, date: w.date };
+      });
+      const kg = lifted(e);
+      if (kg && (!total || kg > total.kg)) total = { kg, date: w.date };
+    })
+  );
+  return { heavy, reps, total };
+}
+
+// Everything the month card shows. month is like 2026-12.
+// A jump above 50% is left out: it nearly always means the first try was very light.
+export function monthSum(list, month) {
+  const inside = list.filter((w) => w.date.startsWith(month)),
+    earlier = list.filter((w) => w.date < month),
+    best = {},
+    past = {},
+    first = {},
+    muscles = {};
+  earlier.forEach((w) => w.items.forEach((e) => past['_' + e.n] = Math.max(past['_' + e.n] || 0, orm(e))));
+  [...inside].reverse().forEach((w) =>
+    w.items.forEach((e) => {
+      const key = '_' + e.n, top = orm(e), m = mus(e)[0], n = done(e).length;
+      if (m && n) muscles[m] = (muscles[m] || 0) + n;
+      if (!top) return;
+      first[key] ??= top;
+      best[key] = Math.max(best[key] || 0, top);
+    })
+  );
+  const gains = Object.keys(best).map((key) => {
+    const from = past[key] || first[key];
+    return { name: key.slice(1), from, to: best[key], up: (best[key] / from - 1) * 100 };
+  }).filter((g) => g.up >= .05 && g.up <= 50).sort((a, b) => b.up - a.up);
+  return {
+    workouts: inside.length,
+    days: new Set(inside.map((w) => w.date)).size,
+    sets: inside.reduce((sum, w) => sum + sets(w), 0),
+    kg: inside.reduce((sum, w) => sum + vol(w), 0),
+    muscles: Object.entries(muscles).sort((a, b) => b[1] - a[1]),
+    gains,
+  };
+}
+
+// A table for Excel or Google Sheets, one row a set.
+export function csv(list) {
+  const cell = (v) => {
+    let t = String(v);
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; // or a spreadsheet would run it as a formula
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const rows = [['Date', 'Workout', 'Minutes', 'Exercise', 'Set', 'Weight kg', 'Reps', 'Seconds']];
+  [...list].reverse().forEach((w) =>
+    w.items.forEach((e) =>
+      done(e).forEach((s, i) =>
+        rows.push([
+          w.date,
+          w.ses,
+          w.mins || '',
+          e.n,
+          i + 1,
+          s.kg || '',
+          timed(e) ? '' : s.r,
+          timed(e) ? s.r : '',
+        ])
+      )
+    )
+  );
+  return '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}

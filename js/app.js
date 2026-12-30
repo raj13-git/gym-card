@@ -3,6 +3,7 @@ import { EX, MUS, STARTERS } from './exercises.js';
 import { resetForm } from './form-check.js';
 import {
   $,
+  count,
   esc,
   fmt,
   font,
@@ -21,6 +22,26 @@ import {
   today,
 } from './helpers.js';
 import { NEWS } from './news.js';
+import {
+  calendar,
+  csv,
+  done,
+  iso,
+  lastTrained,
+  line,
+  monday,
+  monthSum,
+  mus,
+  orm,
+  parseDay,
+  records,
+  sets,
+  swaps,
+  timed,
+  vol,
+  warmUp,
+  weekStreak,
+} from './workouts.js';
 
 // ===== Plans =====
 // session names come from people and files, so this map must not inherit built-in keys
@@ -62,10 +83,23 @@ const clean = (o) => {
   return n;
 };
 const notes = clean(store.get('notes', null));
-let list = [], cur = null, photo = null;
+// rest in seconds for exercises that do not use the usual rest
+const RESTS = [60, 90, 120, 180, 240, 300];
+const cleanRests = (o) => {
+  const n = Object.create(null);
+  if (o && typeof o === 'object' && !Array.isArray(o)) {
+    Object.entries(o).slice(0, 300).forEach(([k, v]) => {
+      if (RESTS.includes(v) && k !== '__proto__') n[k.slice(0, 60)] = v;
+    });
+  }
+  return n;
+};
+const rests = cleanRests(store.get('rests', null));
+let list = [], cur = null, month = null, photo = null; // the Card screen shows a whole month when month is set
+const SIZES = ['Waist', 'Chest', 'Shoulders', 'Arm', 'Thigh', 'Calf', 'Hips', 'Neck'];
 // ===== Storage: everything stays in this browser =====
 // The app was first called Gym card. The gc- keys and the gym-card mark in backup files must stay, or people lose their data.
-const KEY = { workouts: 'id', food: 'id', weights: 'date' };
+const KEY = { workouts: 'id', food: 'id', weights: 'date', sizes: 'id' };
 const load = (c) => {
   const raw = (() => {
     try {
@@ -102,14 +136,6 @@ const db = {
   },
 };
 const order = (a) => a.sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : (y.at || 0) - (x.at || 0));
-const mus = (e) => (e.m || EX[e.n] || '').split(' ').filter((m) => m && m !== 't'),
-  timed = (e) => /\bt\b/.test(e.m || EX[e.n] || '');
-const done = (e) => e.sets.map((s) => ({ kg: num(s.kg), r: num(s.r) })).filter((s) => s.r);
-const orm = (e) =>
-  timed(e) ? 0 : Math.max(0, ...done(e).map((s) => s.kg ? (s.r === 1 ? s.kg : s.kg * (1 + s.r / 30)) : 0));
-const vol = (w) =>
-    w.items.reduce((a, e) => a + (timed(e) ? 0 : done(e).reduce((b, s) => b + s.kg * s.r, 0)), 0),
-  sets = (w) => w.items.reduce((a, e) => a + done(e).length, 0);
 const before = (w, n) =>
   list.filter((o) =>
     o.id !== w.id && (o.date < w.date || o.date === w.date && (o.at || 0) < (w.at || Infinity))
@@ -150,17 +176,6 @@ const keep = () => {
 };
 
 // ===== Log screen =====
-function line(e) {
-  const g = [];
-  done(e).forEach((s) => {
-    const l = g[g.length - 1];
-    l && l.kg === s.kg ? l.r.push(s.r) : g.push({ kg: s.kg, r: [s.r] });
-  });
-  const u = timed(e) ? ' s' : '';
-  return g.map((x) => (x.kg ? k1(x.kg) + ' kg × ' : u ? '' : 'Bodyweight × ') + x.r.join(', ') + u).join(
-    '   ',
-  );
-}
 // next set: rep range per exercise, then add weight once the top of the range is reached
 const range = (n) =>
   /calf|face pull/i.test(n)
@@ -221,6 +236,30 @@ const hint = (i) => {
   }
 };
 const asPlan = () => draft.items.map((e) => [e.n, Math.max(1, e.sets.length), e.m || '']);
+// the tools for one exercise, folded away until needed
+let openMore = '';
+const firstKg = (e) => {
+  const p = prevOf(e);
+  return num(e.sets[0]?.kg) || nextSet(e, p)?.kg || (p ? done(p)[0].kg : 0);
+};
+function more(e, i) {
+  const warm = warmUp(e, firstKg(e)), others = swaps(e, draft.items.map((x) => x.n)), n = draft.items.length;
+  const restName = (s) => Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + s % 60 + ' s' : '');
+  return `<details class="more" data-n="${esc(e.n)}"${
+    openMore === e.n ? ' open' : ''
+  }><summary>More</summary>${
+    warm ? `<p>Warm up first: ${warm}</p>` : ''
+  }<div class="row"><label>Swap for<select data-w="${i}"><option value="">No change</option>${
+    others.map((x) => `<option>${esc(x)}</option>`).join('')
+  }</select></label><label>Rest after a set<select data-t="${i}"><option value="0">Usual</option>${
+    RESTS.map((x) => `<option value="${x}"${rests[e.n] === x ? ' selected' : ''}>${restName(x)}</option>`)
+      .join('')
+  }</select></label></div><a class="x" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${
+    esc(encodeURIComponent('how to do ' + e.n + ' exercise'))
+  }">Watch how on YouTube</a>${i ? `<button class="x" data-a="up" data-i="${i}">Move up</button>` : ''}${
+    i < n - 1 ? `<button class="x" data-a="dn" data-i="${i}">Move down</button>` : ''
+  }<button class="x" data-a="rx" data-i="${i}">Remove</button></details>`;
+}
 function drawLog() {
   $('ses').innerHTML = [...new Set([...Object.keys(plans.s), 'Empty', draft.ses])].map((n) =>
     `<option>${esc(n)}</option>`
@@ -235,9 +274,7 @@ function drawLog() {
   $('save').textContent = draft.id ? 'Save changes' : 'Save and make card';
   $('exs').innerHTML = draft.items.map((e, i) => {
     const p = before({ ...draft, date: draft.date || today() }, e.n), ps = p ? done(p) : [];
-    return `<div class="ex"><div class="top"><h2>${
-      esc(e.n)
-    }</h2><button class="x" data-a="rx" data-i="${i}">Remove</button></div>${
+    return `<div class="ex"><div class="top"><h2>${esc(e.n)}</h2></div>${
       p ? `<p>Last time ${esc(line(p))}</p>` : ''
     }<input class="memo" data-n="${i}" maxlength="120" aria-label="Note for ${
       esc(e.n)
@@ -263,7 +300,7 @@ function drawLog() {
       }).join('')
     }<button class="x" data-a="as" data-i="${i}">+ Add set</button>${
       e.sets.length > 1 ? `<button class="x" data-a="rs" data-i="${i}">Remove last set</button>` : ''
-    }</div>`;
+    }${more(e, i)}</div>`;
   }).join('') ||
     '<p>' +
       (me && draft.ses === 'Empty' && !plans.d[new Date().getDay()] ? 'No session is planned today. ' : '') +
@@ -293,6 +330,31 @@ $('exs').addEventListener('input', (e) => {
     draft.date = draft.date || today();
     hint(d.i);
     keep();
+  }
+});
+$('exs').addEventListener('toggle', (e) => {
+  if (!e.target.matches('.more')) return;
+  if (e.target.open) openMore = e.target.dataset.n;
+  else if (openMore === e.target.dataset.n) openMore = '';
+}, true);
+$('exs').addEventListener('change', (e) => {
+  const d = e.target.dataset;
+  if (d.t) {
+    const n = draft.items[d.t].n, s = +e.target.value;
+    if (s) rests[n] = s;
+    else delete rests[n];
+    store.set('rests', rests);
+  }
+  if (d.w && e.target.value) {
+    const it = draft.items[d.w], n = e.target.value;
+    if (done(it).length) {
+      e.target.value = '';
+      return say('You already logged sets of ' + it.n + '. Add the new exercise at the bottom instead.');
+    }
+    draft.items[d.w] = { n, m: EX[n], sets: it.sets.map(() => ({ kg: '', r: '' })) };
+    openMore = '';
+    drawLog();
+    say('Swapped for ' + n + ', only in this workout.');
   }
 });
 $('exs').addEventListener('click', (e) => {
@@ -325,13 +387,20 @@ $('exs').addEventListener('click', (e) => {
       if (!String(x.r ?? '').trim()) x.r = String(q?.r || '');
       x.ok = true;
       draft.date = draft.date || today();
-      rest();
+      rest(it.n);
     }
+  }
+  if (d.a === 'up' || d.a === 'dn') {
+    draft.items.splice(d.i, 1);
+    draft.items.splice(+d.i + (d.a === 'up' ? -1 : 1), 0, it);
   }
   if (d.a === 'rx') draft.items.splice(d.i, 1);
   if (d.a === 'rs') it.sets.pop();
   if (d.a === 'as') it.sets.push({ kg: it.sets.at(-1)?.kg || '', r: '' });
   drawLog();
+  if (d.a === 'up' || d.a === 'dn') {
+    document.querySelector('.more[open]')?.closest('.ex').scrollIntoView({ block: 'center' });
+  }
 });
 $('ses').onchange = () => {
   if (sets(draft)) {
@@ -350,9 +419,32 @@ $('mins').oninput = () => {
   draft.mins = $('mins').value;
   keep();
 };
+// an iPhone cannot vibrate from a web app, so the end of a rest can also beep
+let sound = null;
+const unlockSound = () => { // a phone only allows sound that starts from a tap
+  if (!store.get('beep', false)) return;
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // keeps your music playing
+    sound ??= new AudioContext();
+    if (sound.state !== 'running') sound.resume().catch(() => {});
+  } catch { /* the message on screen still shows */ }
+};
+const beep = () => {
+  if (!sound || !store.get('beep', false)) return;
+  for (const at of [0, .25]) {
+    const tone = sound.createOscillator(), volume = sound.createGain(), start = sound.currentTime + at;
+    tone.frequency.value = 880;
+    volume.gain.setValueAtTime(.3, start);
+    volume.gain.exponentialRampToValueAtTime(.001, start + .18);
+    tone.connect(volume).connect(sound.destination);
+    tone.start(start);
+    tone.stop(start + .2);
+  }
+};
 let restEnd = 0;
-const rest = () => {
-  const n = +store.get('rest', 90);
+const rest = (name) => {
+  const n = rests[name] || +store.get('rest', 90);
+  unlockSound();
   if (!n) return;
   restEnd = Date.now() + n * 1000;
   buzzed = false;
@@ -381,6 +473,7 @@ function clock() {
       buzzed = true;
       try {
         navigator.vibrate?.([200, 100, 200]);
+        beep();
       } catch { /* vibration is optional */ }
     }
   } else restEnd = 0;
@@ -486,6 +579,7 @@ $('save').onclick = async () => {
   draft.at = w.at;
   keep();
   cur = w;
+  month = null;
   $('ttl').value = '';
   $('save').disabled = true;
   try {
@@ -666,6 +760,50 @@ function workoutCard(w, sample) {
   text(c, 'RAJ MODE', 1000, H - 70, font(34, 700), HOT, 'right');
   return v;
 }
+const monthName = (m) => parseDay(m + '-01').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+function monthCard(m) {
+  const s = monthSum(list, m), gains = s.gains.slice(0, 5), muscles = s.muscles.slice(0, 5);
+  const H = 1240 + muscles.length * 62 + (gains.length ? 110 + gains.length * 96 : 0), [v, c] = base(H);
+  const top = s.muscles.map(([x]) => x), n = Object.fromEntries(s.muscles), of = (x) => n[x] || 0;
+  const back = of('back') + of('hamstrings') + of('glutes') > of('chest') + of('abs') + of('quads');
+  figure(c, 325, 95, 2.35, new Set(top.slice(0, 5)), new Set(top.slice(5)), back);
+  [[s.workouts, s.workouts === 1 ? 'workout' : 'workouts'], [s.sets, s.sets === 1 ? 'set' : 'sets'], [
+    s.kg >= 1e5 ? k1(s.kg / 1000) : fmt(s.kg),
+    s.kg >= 1e5 ? 'tonnes lifted' : 'kg lifted',
+  ]].forEach(([a, b], i) => {
+    text(c, String(a), 650, 270 + i * 180, font(104, 300));
+    text(c, b, 654, 318 + i * 180, font(34, 400), GREY);
+  });
+  text(c, fit(c, $('ttl').value.trim() || monthName(m), font(88, 600), 920), 80, 880, font(88, 600));
+  const heading = (t, y) => {
+    c.fillStyle = '#3a3033';
+    c.fillRect(80, y - 62, 920, 2);
+    text(c, t, 80, y, font(34, 500), GREY);
+  };
+  let y = 1000;
+  heading('Sets for each muscle', y);
+  muscles.forEach(([name, sum]) => {
+    y += 62;
+    text(c, name[0].toUpperCase() + name.slice(1), 80, y, font(38, 500));
+    c.fillStyle = HOT;
+    c.fillRect(380, y - 24, 500 * sum / muscles[0][1], 20);
+    text(c, String(sum), 1000, y, font(38, 500), '#fff', 'right');
+  });
+  if (gains.length) {
+    y += 110;
+    heading('Stronger this month', y);
+    gains.forEach((g) => {
+      y += 60;
+      text(c, fit(c, g.name, font(42, 600), 650), 80, y, font(42, 600));
+      text(c, '+' + g.up.toFixed(1) + '%', 1000, y, font(42, 600), HOT, 'right');
+      text(c, '1RM from ' + k1(g.from) + ' to ' + k1(g.to) + ' kg', 80, y + 42, font(34, 400), GREY);
+      y += 36;
+    });
+  }
+  text(c, fit(c, who(), font(34, 500), 600), 80, H - 70, font(34, 500), GREY);
+  text(c, 'RAJ MODE', 1000, H - 70, font(34, 700), HOT, 'right');
+  return v;
+}
 function foodCard() {
   const s = ftot(),
     [v, c] = base(1590),
@@ -777,8 +915,11 @@ async function paint() {
   if (tab !== 'card' && tab !== 'food') return;
   const w = cur || list[0],
     img = tab === 'card' ? 'shot' : 'fshot',
-    v = compose(tab === 'card' ? workoutCard(w || SAMPLE(), !w) : foodCard());
-  $('cnote').textContent = w
+    whole = month && list.some((x) => x.date.startsWith(month)),
+    v = compose(tab === 'food' ? foodCard() : whole ? monthCard(month) : workoutCard(w || SAMPLE(), !w));
+  $('cnote').textContent = whole
+    ? '1RM is an estimate. It compares your best this month with your best before it. Jumps above 50% are left out, as they usually follow a light first try.'
+    : w
     ? '1RM is an estimate, and rough above about 12 reps. PB means your best so far.'
     : 'This is a sample. Save a workout and your own card appears here.';
   const b = await new Promise((r) => v.toBlob(r, 'image/png'));
@@ -845,15 +986,28 @@ $('who').oninput = () => {
   soon();
 };
 $('ttl').oninput = soon;
-let shown = 30;
+let shown = 30, only = ''; // only: the session picked in History
 function picks() {
   const a = cur && !list.some((w) => w.id === cur.id) ? [cur, ...list] : list;
   $('pick').innerHTML =
     a.map((w) => `<option value="${esc(w.id)}">${esc(nice(w.date))}, ${esc(w.ses)}</option>`).join('') ||
     '<option>None saved yet</option>';
-  if (cur) $('pick').value = cur.id;
+  const months = [...new Set(list.map((w) => w.date.slice(0, 7)))];
+  if (!months.includes(month)) month = null;
+  $('pick').innerHTML += months.length
+    ? '<optgroup label="Whole month">' +
+      months.map((m) => `<option value="month:${m}">${monthName(m)}</option>`).join('') + '</optgroup>'
+    : '';
+  if (month) $('pick').value = 'month:' + month;
+  else if (cur) $('pick').value = cur.id;
+  const names = [...new Set(list.map((w) => w.ses))].sort((x, y) => x.localeCompare(y));
+  if (!names.includes(only)) only = '';
+  $('hfil').parentNode.hidden = names.length < 2;
+  $('hfil').innerHTML = '<option value="">All sessions</option>' +
+    names.map((n) => `<option${n === only ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const wanted = only ? list.filter((w) => w.ses === only) : list;
   $('hist').innerHTML =
-    list.slice(0, shown).map((w) =>
+    wanted.slice(0, shown).map((w) =>
       `<div class="ex"><div class="top"><h2>${esc(nice(w.date))}, ${esc(w.ses)}</h2><span>${
         fmt(vol(w))
       } kg</span></div><p>${
@@ -864,13 +1018,27 @@ function picks() {
         esc(w.id)
       }">Edit</button><button class="x" data-h="del" data-id="${esc(w.id)}">Delete</button></div>`
     ).join('') || '<p>No workouts yet. Your first one shows up here after you save it.</p>';
-  if (list.length > shown) $('hist').innerHTML += '<button data-h="more">Show older workouts</button>';
+  if (wanted.length > shown) $('hist').innerHTML += '<button data-h="more">Show older workouts</button>';
   if (view() === 'history') drawProg();
 }
 $('pick').onchange = () => {
-  cur = list.find((w) => w.id === $('pick').value) || cur;
+  const v = $('pick').value;
+  month = v.startsWith('month:') ? v.slice(6) : null;
+  if (!month) cur = list.find((w) => w.id === v) || cur;
   $('ttl').value = '';
   paint();
+};
+$('hfil').onchange = () => {
+  only = $('hfil').value;
+  shown = 30;
+  picks();
+};
+$('hmonth').onclick = () => {
+  month = today().slice(0, 7);
+  if (!list.some((w) => w.date.startsWith(month))) month = list[0].date.slice(0, 7);
+  $('ttl').value = '';
+  picks();
+  location.hash = 'card';
 };
 $('hist').onclick = async (e) => {
   const b = e.target;
@@ -882,6 +1050,7 @@ $('hist').onclick = async (e) => {
   if (!w) return;
   if (b.dataset.h === 'card') {
     cur = w;
+    month = null;
     $('ttl').value = '';
     picks();
     location.hash = 'card';
@@ -1001,8 +1170,38 @@ function drawFood() {
       fmt(num(i.p))
     } g protein</span><button class="x" data-id="${esc(i.id)}">Remove</button></div>`
   ).join('');
+  const from = parseDay(fday);
+  from.setDate(from.getDate() - 6);
+  const week = items.filter((i) => i.date >= iso(from) && i.date <= fday),
+    days = new Set(week.map((i) => i.date)).size;
+  const mean = (k) => fmt(week.reduce((a, i) => a + num(i[k]), 0) / days);
+  $('favg').textContent = days > 1
+    ? 'Average of the ' + days + ' days you logged in the last 7: ' + mean('k') + ' kcal, ' + mean('p') +
+      ' g protein.'
+    : '';
+  const d = lastFood();
+  $('fcopy').hidden = !d || items.some((i) => i.date === fday);
+  if (d) $('fcopy').textContent = 'Same food as ' + nice(d);
   soon();
 }
+const lastFood = () => items.map((i) => i.date).filter((d) => d < fday).sort().at(-1);
+$('fcopy').onclick = () => {
+  const d = lastFood();
+  if (!d) return;
+  const copies = items.filter((i) => i.date === d).map((i, n) => ({
+    ...i,
+    id: 'f' + Date.now() + '_' + n,
+    date: fday,
+  }));
+  try {
+    put('food', [...load('food'), ...copies]);
+    items = [...items, ...copies];
+    drawFood();
+    say('Copied. Remove what you did not eat.');
+  } catch {
+    say('Could not save that. This phone may be out of storage.');
+  }
+};
 [['ftar', 'tar'], ['fpt', 'pt'], ['fburn', 'burn']].forEach(([i, k]) => {
   $(i).value = aims[k] || '';
   $(i).oninput = () => {
@@ -1083,14 +1282,15 @@ const dayNo = (s) => {
   const [y, m, d] = s.split('-');
   return Date.UTC(y, m - 1, d) / 864e5;
 };
-function chart(svg, a) { // a: one {date, v} per day, oldest first
+function chart(svg, a, goal = 0) { // a: one {date, v} per day, oldest first
   const n = a.length;
   svg.style.display = n > 1 ? 'block' : 'none';
   const W = svg.clientWidth;
   if (n < 2 || !W) return;
   const vs = a.map((p) => p.v),
-    mn = Math.min(...vs),
-    mx = Math.max(...vs),
+    near = goal && Math.abs(goal - vs.at(-1)) <= 10, // a goal far away would flatten the line
+    mn = Math.min(...vs, near ? goal : Infinity),
+    mx = Math.max(...vs, near ? goal : -Infinity),
     gap = Math.max(.5, (mx - mn) * .12),
     x0 = dayNo(a[0].date),
     x1 = dayNo(a[n - 1].date),
@@ -1103,6 +1303,11 @@ function chart(svg, a) { // a: one {date, v} per day, oldest first
         Y(k) + 5
       }" fill="#b9aaa8" font-size="14" text-anchor="end">${k1(k)}</text>`
     ).join('') +
+    (near
+      ? `<line x1="52" x2="${W - 12}" y1="${Y(goal)}" y2="${
+        Y(goal)
+      }" stroke="#fff6f3" stroke-dasharray="5 6"/>`
+      : '') +
     `<polyline fill="none" stroke="#ff6a55" stroke-width="3" stroke-linejoin="round" points="${
       a.map((p) => X(p) + ',' + Y(p.v)).join(' ')
     }"/>` + a.map((p) => `<circle cx="${X(p)}" cy="${Y(p.v)}" r="4.5" fill="#ff6a55"/>`).join('') +
@@ -1110,37 +1315,59 @@ function chart(svg, a) { // a: one {date, v} per day, oldest first
       W - 12
     }" y="212" fill="#b9aaa8" font-size="14" text-anchor="end">${esc(nice(a[n - 1].date))}</text>`;
 }
-function drawProg() {
-  const wk = new Date();
-  wk.setDate(wk.getDate() - (wk.getDay() + 6) % 7);
-  const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), mo = new Date();
-  mo.setDate(mo.getDate() - 29);
-  const a = list.filter((w) => w.date >= iso(wk)).length, b = list.filter((w) => w.date >= iso(mo)).length;
-  $('hsum').textContent = list.length
-    ? a + (a === 1 ? ' workout' : ' workouts') + ' this week, ' + b + ' in the last 30 days.'
-    : '';
-  const ms = {};
-  list.filter((w) => w.date >= iso(wk) && w.date <= today()).forEach((w) =>
+const WEEKS = 26;
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+function drawTotals() {
+  $('totals').hidden = !list.length;
+  $('hsum').textContent = '';
+  if (!list.length) return;
+  const now = today(), week = iso(monday(now)), run = weekStreak(list, now), ago = new Date();
+  ago.setDate(ago.getDate() - 29);
+  const since = (d) => list.filter((w) => w.date >= d && w.date <= now).length;
+  $('hsum').textContent = count(since(week), 'workout') + ' this week, ' + since(iso(ago)) +
+    ' in the last 30 days.' + (run > 1 ? ' ' + run + ' weeks in a row.' : '');
+  const days = calendar(list, now, WEEKS);
+  $('cal').innerHTML = days.map((d) =>
+    `<i${d.future ? ' class="later"' : d.sets ? ` class="on" title="${esc(nice(d.date))}"` : ''}></i>`
+  ).join('');
+  $('cal').setAttribute(
+    'aria-label',
+    count(days.filter((d) => d.sets).length, 'training day') + ' in the last ' + WEEKS + ' weeks',
+  );
+  const all = list.reduce((a, w) => a + vol(w), 0), m = monthSum(list, now.slice(0, 7));
+  $('htotal').textContent = 'This month: ' + count(m.workouts, 'workout') + ', ' + fmt(m.kg) +
+    ' kg. Since you started: ' + count(list.length, 'workout') + ', ' + fmt(all) + ' kg.';
+}
+function drawMuscles() {
+  const now = today(),
+    week = iso(monday(now)),
+    last = lastTrained(list.filter((w) => w.date <= now)),
+    ms = {};
+  list.filter((w) => w.date >= week && w.date <= now).forEach((w) =>
     w.items.forEach((e) => {
       const m = mus(e)[0], q = done(e).length;
       if (m && q) ms[m] = (ms[m] || 0) + q;
     })
   );
-  const mk2 = MUS.filter((m) => ms[m]).sort((x, y) => ms[y] - ms[x]),
-    big = Math.max(1, ...mk2.map((m) => ms[m]));
-  $('mw').innerHTML = mk2.length
-    ? '<h2>Sets this week</h2>' + mk2.map((m) =>
-      `<div class="mb"><span>${m[0].toUpperCase() + m.slice(1)}</span><i><b style="width:${
-        ms[m] / big * 100
-      }%"></b></i><span>${ms[m]}</span></div>`
-    ).join('') + (MUS.some((m) =>
-        !ms[m]
-      )
-      ? `<p>Nothing yet for ${
-        MUS.filter((m) => !ms[m]).join(', ')
-      }. Counts the main muscle of each exercise.</p>`
-      : '<p>Counts the main muscle of each exercise.</p>')
-    : '';
+  const names = MUS.filter((m) => ms[m]).sort((x, y) => ms[y] - ms[x]),
+    big = Math.max(1, ...names.map((m) => ms[m]));
+  const missed = MUS.filter((m) => !ms[m]).map((m) =>
+    m + (last[m] ? ' (' + count(dayNo(now) - dayNo(last[m]), 'day') + ' ago)' : '')
+  );
+  $('mw').innerHTML = !list.length
+    ? ''
+    : '<h2>Sets this week</h2>' + names.map((m) =>
+      `<div class="mb"><span>${cap(m)}</span><i><b style="width:${ms[m] / big * 100}%"></b></i><span>${
+        ms[m]
+      }</span></div>`
+    ).join('') +
+      `<p>${
+        missed.length ? 'Nothing yet for ' + missed.join(', ') + '. ' : ''
+      }Counts the main muscle of each exercise.</p>`;
+}
+function drawProg() {
+  drawTotals();
+  drawMuscles();
   const c = {};
   list.forEach((w) =>
     w.items.forEach((e) => {
@@ -1171,9 +1398,70 @@ function drawProg() {
     : 'Estimated 1RM went from ' + k1(f.v) + ' to ' + k1(l.v) + ' kg. Best ' + k1(top.v) + ' kg on ' +
       nice(top.date) + '.';
   chart($('pchart'), pts);
+  const rec = records(list, n), kgReps = (x) => k1(x.kg) + ' kg × ' + x.r;
+  $('prec').innerHTML = [
+    ['Heaviest set', rec.heavy, kgReps],
+    ['Most reps', rec.reps, (x) => x.kg ? kgReps(x) : x.r],
+    ['Best workout', rec.total, (x) => fmt(x.kg) + ' kg'],
+  ].filter(([, x]) => x).map(([t, x, show]) =>
+    `<div class="top"><span>${t}</span><span><b>${show(x)}</b>, ${esc(nice(x.date))}</span></div>`
+  ).join('');
 }
 $('pex').onchange = drawProg;
+// when the goal weight comes, at the pace of the last 60 days
+const reach = (kg, monthly) => {
+  const left = (me?.gw || kg) - kg, months = left / monthly;
+  if (Math.abs(left) < .5 || Math.abs(monthly) < .1 || months < 0 || months > 24) return '';
+  const d = new Date();
+  d.setDate(d.getDate() + Math.round(months * 30));
+  return ' At this pace you reach your goal around ' + monthName(iso(d).slice(0, 7)) + '.';
+};
+// ===== Body measurements: one per place and day =====
+let cms = [];
+function drawSizes() {
+  if (!$('cday').value) $('cday').value = today();
+  $('clist').innerHTML = SIZES.map((of) => {
+    const a = cms.filter((x) => x.of === of).sort((x, y) => x.date < y.date ? -1 : 1), f = a[0], l = a.at(-1);
+    if (!l) return '';
+    const by = Math.round((l.cm - f.cm) * 10) / 10;
+    return `<div class="ex top"><span>${of} ${k1(l.cm)} cm, ${esc(nice(l.date))}${
+      a.length > 1
+        ? `<br>${by ? (by > 0 ? 'Up ' : 'Down ') + k1(Math.abs(by)) + ' cm' : 'Same as'} since ${
+          esc(nice(f.date))
+        }`
+        : ''
+    }</span><button class="x" data-id="${esc(l.id)}">Remove</button></div>`;
+  }).join('');
+}
+$('cof').innerHTML = SIZES.map((x) => `<option>${x}</option>`).join('');
+$('csave').onclick = async () => {
+  const cm = num($('ccm').value), date = $('cday').value || today(), of = $('cof').value;
+  if (cm < 10 || cm > 250) return say('Enter the size in cm, like 84.');
+  if (date > today()) return say('That date is in the future.');
+  const x = { id: date + ' ' + of, date, of, cm };
+  try {
+    await db.doc('sizes/' + x.id).set(x);
+    cms = [...cms.filter((o) => o.id !== x.id), x];
+    $('ccm').value = '';
+    drawSizes();
+    say(of + ' saved.');
+  } catch {
+    say('Could not save it. This phone may be out of storage.');
+  }
+};
+$('clist').onclick = async (e) => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  try {
+    await db.doc('sizes/' + id).delete();
+    cms = cms.filter((x) => x.id !== id);
+    drawSizes();
+  } catch {
+    say('Could not remove it. Try again.');
+  }
+};
 function drawWeight() {
+  drawSizes();
   const a = [...kgs].sort((x, y) => x.date < y.date ? -1 : 1), n = a.length, day = dayNo;
   if (!$('wday').value) $('wday').value = today();
   $('wnow').textContent = n ? k1(a[n - 1].kg) + ' kg' : 'No weigh-in yet';
@@ -1191,11 +1479,12 @@ function drawWeight() {
     t = (Math.abs(sl) < .05
       ? 'Flat'
       : (sl > 0 ? 'Up about ' : 'Down about ') + Math.abs(sl).toFixed(1) + ' kg a month') +
-      '. ' + (span >= 28 ? trend(sl) : 'Give it four weeks before changing your food.');
+      '. ' +
+      (span >= 28 ? trend(sl) + reach(a[n - 1].kg, sl) : 'Give it four weeks before changing your food.');
   }
   $('wtrend').textContent = (n ? 'Last weighed ' + nice(a[n - 1].date) + '. ' : '') + t +
     (me?.gw ? ' Goal ' + k1(me.gw) + ' kg.' : '');
-  chart($('wchart'), a.map((w) => ({ date: w.date, v: w.kg })));
+  chart($('wchart'), a.map((w) => ({ date: w.date, v: w.kg })), me?.gw);
   $('wlist').innerHTML = a.reverse().slice(0, 30).map((w) =>
     `<div class="ex top"><span>${esc(nice(w.date))}, ${k1(w.kg)} kg</span><button class="x" data-id="${
       esc(w.date)
@@ -1337,6 +1626,7 @@ function drawSet() {
   $('sname').value = $('who').value;
   $('sgoal').value = me?.goal || 'gain';
   $('srest').value = String(store.get('rest', 90));
+  $('sbeep').value = store.get('beep', false) ? '1' : '0';
   if (document.activeElement !== $('sgw')) $('sgw').value = me?.gw || '';
   const names = Object.keys(plans.s);
   $('sdays').innerHTML = DAYS.map((d, i) => [d, i]).slice(1).concat([['Sunday', 0]]).map(([d, i]) =>
@@ -1370,6 +1660,22 @@ $('sname').oninput = () => {
 };
 $('sgoal').onchange = saveMe;
 $('srest').onchange = () => store.set('rest', +$('srest').value);
+$('sbeep').onchange = () => {
+  store.set('beep', $('sbeep').value === '1');
+  unlockSound();
+  beep();
+};
+$('stable').onclick = () =>
+  list.length
+    ? give(new Blob([csv(list)], { type: 'text/csv' }), 'raj-mode-workouts-' + today() + '.csv')
+    : say('No workouts to put in a table yet.');
+$('splans').onclick = () =>
+  Object.keys(plans.s).length
+    ? give(
+      new Blob([JSON.stringify({ app: 'gym-card', v: 1, plans })], { type: 'application/json' }),
+      'raj-mode-plan.json',
+    )
+    : say('Your plan has no sessions yet.');
 $('sgw').oninput = saveMe;
 const idle = () => !sets(draft) && !draft.id && !draft.start,
   redraft = () => {
@@ -1459,6 +1765,8 @@ $('bout').onclick = async () => {
     workouts: load('workouts'),
     food: load('food'),
     weights: load('weights'),
+    sizes: load('sizes'),
+    rests,
   };
   if (
     await give(
@@ -1498,6 +1806,9 @@ const CLEAN = {
     f && okDate(f.date) && f.id &&
     { id: str(f.id, 40).replace(/\//g, '_'), date: f.date, t: str(f.t, 120), k: num(f.k), p: num(f.p) },
   weights: (w) => w && okDate(w.date) && num(w.kg) && { date: w.date, kg: num(w.kg) },
+  sizes: (x) =>
+    x && okDate(x.date) && SIZES.includes(x.of) && num(x.cm) &&
+    { id: x.date + ' ' + x.of, date: x.date, of: x.of, cm: num(x.cm) },
 };
 const plansFrom = (d) => {
   const sessions = d.plans?.s;
@@ -1538,6 +1849,8 @@ $('bin').onchange = async (e) => {
       Object.assign(notes, nn);
       store.set('notes', notes);
     }
+    Object.assign(rests, cleanRests(d.rests));
+    store.set('rests', rests);
     if (!all && !d.plans) return say('There is nothing to restore in that file.');
     if (okDate(d.saved) && d.saved <= today() && d.saved > store.get('backup', '')) {
       store.set('backup', d.saved);
@@ -1566,6 +1879,11 @@ $('bin').onchange = async (e) => {
     redraft();
     drawLog();
     due();
+    if (!all) {
+      drawSet();
+      location.hash = '#' + (more ? 'settings' : 'log');
+      return say(more ? 'Plan added. In Settings, tap Use my saved plan.' : 'Your plan is ready.');
+    }
     location.hash = 'history';
     say('Restored ' + n + (n === 1 ? ' workout.' : ' workouts.') + more);
   } catch {
@@ -1608,6 +1926,7 @@ function reload() {
   list = order(load('workouts'));
   items = load('food');
   kgs = load('weights');
+  cms = load('sizes');
   if (cur) cur = list.find((w) => w.id === cur.id) || null;
   picks();
 }
@@ -1646,7 +1965,7 @@ drawLog();
 due();
 show();
 if (
-  ['workouts', 'food', 'weights'].some((c) =>
+  Object.keys(KEY).some((c) =>
     store.get('damaged-' + c, null) !== null || (() => {
       try {
         return localStorage.getItem('gc-damaged-' + c);
