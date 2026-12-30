@@ -1,6 +1,7 @@
 # Raj Mode
 
-A small gym log for your phone. Log sets, food and body weight, and turn a workout into a picture for your story.
+A small gym log for your phone. Log sets, food and body weight, and turn a workout into a picture for your
+story.
 
 Open it: https://raj13-git.github.io/gym-card/
 
@@ -10,6 +11,28 @@ Open it: https://raj13-git.github.io/gym-card/
 - iPhone: open it in Safari, tap Share, then Add to Home Screen, and use it from there.
 - Android: open it in Chrome, tap the menu, then Add to Home screen.
 
-The app was first called Gym card, so the address and some names in the code still say gym-card. Changing them would cut people off from their saved data.
+The app was first called Gym card, so the address and some names in the code still say gym-card. Changing them
+would cut people off from their saved data.
 
 1RM numbers are estimates (weight x (1 + reps / 30)). This is a log, not medical or training advice.
+
+## Form check
+
+The camera picture and videos are read on the phone. Nothing is uploaded or kept. The tracker is Google's [MediaPipe](https://developers.google.com/edge/mediapipe) (Apache 2.0, licence in `vendor/mediapipe-1.5.0/`), about 20 MB, downloaded once when form check is first used. It normally sends usage numbers to Google. The security rule in `index.html` blocks that.
+
+## Files
+
+| Path | What |
+| --- | --- |
+| `index.html` | All the screens |
+| `css/style.css` | The look |
+| `js/app.js` | Log, cards, food, weight, history, settings |
+| `js/exercises.js` | Exercises, muscles and starter plans |
+| `js/form-check.js` | Form check screen |
+| `js/form-analysis.js` | Turns joints into angles, reps and results |
+| `js/helpers.js` | Small tools shared by every screen |
+| `js/news.js` | Version number and What's new |
+| `sw.js` | Offline copy and updates |
+| `icons/`, `vendor/` | App icons, the form check tracker |
+
+On every release: add the version at the top of `js/news.js` and raise the number in `CACHE` in `sw.js`.

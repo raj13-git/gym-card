@@ -1,0 +1,24 @@
+// What's new. On every release, add the newest version at the top. The first entry is the app's version.
+export const NEWS = [
+  ['1.4', '30 Dec 2026', [
+    'Form check: see your joints traced and your reps counted, live or in a video.',
+    'Popular splits to pick in Settings, or add one session at a time.',
+    'Notes on each exercise, like seat height, kept for next time.',
+    'Plate calculator in Log.',
+    'Sets per muscle this week in History.',
+    'One tap to paste numbers from your watch.',
+  ]],
+  ['1.3', '30 Dec 2026', [
+    "Tick a set to fill in last time's numbers and start a rest timer.",
+    'Progress charts and personal bests (PB).',
+    'Food for earlier days, and one-tap repeat foods.',
+    'Typed sets no longer disappear with one tap.',
+    'The running timer shows minutes and keeps the screen on.',
+  ]],
+  ['1.2', '30 Dec 2026', [
+    'New name: Raj Mode. It was called Gym card.',
+    'New crown icon, and the name on your cards.',
+  ]],
+  ['1.1', '30 Dec 2026', ['Send feedback from Settings.', 'Version number and this list.']],
+  ['1.0', '30 Dec 2026', ['First version: workouts, story cards, food, body weight, backup.']],
+];
