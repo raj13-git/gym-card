@@ -1,6 +1,7 @@
 // Raj Mode. Everything runs and is kept on this device.
 import { EX, MUS, STARTERS } from './exercises.js';
-import { resetForm } from './form-check.js';
+import { openLive, resetForm, showForm } from './form-check.js';
+import { guideFor } from './guides.js';
 import {
   $,
   count,
@@ -22,14 +23,19 @@ import {
   today,
   whole,
 } from './helpers.js';
+import { drawLibrary, openExercise, startLibrary } from './library.js';
 import { NEWS } from './news.js';
 import {
   calendar,
   csv,
   done,
+  FELT,
+  GEAR,
+  gearOf,
   iso,
   lastTrained,
   line,
+  missed,
   monday,
   monthSum,
   mus,
@@ -37,10 +43,12 @@ import {
   parseDay,
   records,
   sets,
+  stuck,
   swaps,
   timed,
   vol,
   warmUp,
+  weekSets,
   weekStreak,
 } from './workouts.js';
 
@@ -96,6 +104,31 @@ const cleanRests = (o) => {
   return n;
 };
 const rests = cleanRests(store.get('rests', null));
+// what the person chose for themselves: weekly targets, rep ranges, and what their gym does not have
+const RANGES = [[1, 3], [3, 5], [5, 8], [6, 8], [6, 10], [8, 10], [8, 12], [10, 12], [10, 15], [12, 15], [
+  15,
+  20,
+]];
+const STEPS = [.5, 1, 1.25, 2, 2.5, 5, 10];
+const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+const cleanCoach = (o) => {
+  const goals = {}, rules = Object.create(null);
+  MUS.forEach((m) => {
+    const n = o?.goals?.[m];
+    if (Number.isInteger(n) && n > 0 && n <= 30) goals[m] = n;
+  });
+  if (o?.rules && typeof o.rules === 'object') {
+    Object.entries(o.rules).slice(0, 300).forEach(([name, x]) => {
+      const reps = RANGES.find(([lo, hi]) => lo === x?.reps?.[0] && hi === x.reps[1]),
+        step = STEPS.includes(x?.step) ? x.step : 0;
+      if ((reps || step) && name !== '__proto__') rules[whole(name.slice(0, 60))] = { reps, step };
+    });
+  }
+  const some = (v, from) => Array.isArray(v) ? from.filter((x) => v.includes(x)) : [];
+  return { goals, rules, noGear: some(o?.noGear, GEAR), noPlates: some(o?.noPlates, PLATES) };
+};
+const own = cleanCoach(store.get('coach', null));
+const saveOwn = () => store.set('coach', own);
 let list = [], cur = null, month = null, photo = null; // the Card screen shows a whole month when month is set
 const SIZES = ['Waist', 'Chest', 'Shoulders', 'Arm', 'Thigh', 'Calf', 'Hips', 'Neck'];
 // ===== Storage: everything stays in this browser =====
@@ -178,7 +211,7 @@ const keep = () => {
 
 // ===== Log screen =====
 // next set: rep range per exercise, then add weight once the top of the range is reached
-const range = (n) =>
+const usualRange = (n) =>
   /calf|face pull/i.test(n)
     ? [12, 15]
     : /lateral|rear delt|reverse|front .*raise|leg extension/i.test(n)
@@ -192,7 +225,9 @@ const range = (n) =>
     : /incline|shoulder press|barbell row|overhead press|flat/i.test(n)
     ? [8, 10]
     : [8, 12];
-const stepOf = (e) =>
+const range = (n) => own.rules[n]?.reps ?? usualRange(n);
+const stepOf = (e) => own.rules[e.n]?.step || usualStep(e);
+const usualStep = (e) =>
   /\bDB\b|goblet|bulgarian|^RDL$/i.test(e.n)
     ? 2
     : /curl/i.test(e.n)
@@ -205,17 +240,20 @@ function nextSet(e, p) {
   if (j < 0 || timed(e)) return null;
   const [lo, hi] = range(e.n), st = stepOf(e), ps = p ? done(p) : [], now = done(e), c = now[now.length - 1];
   const up = (kg) =>
-    kg < 12 ? { kg, r: lo, text: 'one weight step above ' + k1(kg) + ' kg × ' + lo } : { kg: kg + st, r: lo };
+    kg < 12 && !own.rules[e.n]?.step
+      ? { kg, r: lo, text: 'one weight step above ' + k1(kg) + ' kg × ' + lo }
+      : { kg: kg + st, r: lo };
   let t = null;
   if (ps.length) {
     const top = Math.max(...ps.map((s) => s.kg)),
-      hit = ps.filter((s) => s.kg === top).every((s) => s.r >= hi),
+      // an easy day earns more weight sooner, a very hard one means the same again
+      hit = p.f !== 3 && ps.filter((s) => s.kg === top).every((s) => s.r >= (p.f === 1 ? lo : hi)),
       q = ps[Math.min(j, ps.length - 1)];
     t = !q.kg
       ? { kg: 0, r: q.r + 1 }
       : hit
       ? up(q.kg)
-      : { kg: q.kg, r: Math.max(q.r, Math.min(hi, q.r + 1)) };
+      : { kg: q.kg, r: p.f === 3 ? q.r : Math.max(q.r, Math.min(hi, q.r + 1)) };
   }
   if (c && c.kg) {
     if (c.r >= hi && (!t || c.kg >= t.kg)) t = up(c.kg);
@@ -244,7 +282,12 @@ const firstKg = (e) => {
   return num(e.sets[0]?.kg) || nextSet(e, p)?.kg || (p ? done(p)[0].kg : 0);
 };
 function more(e, i) {
-  const warm = warmUp(e, firstKg(e)), others = swaps(e, draft.items.map((x) => x.n)), n = draft.items.length;
+  const warm = warmUp(e, firstKg(e)),
+    others = swaps(e, draft.items.map((x) => x.n), own.noGear),
+    rule = own.rules[e.n] ?? {},
+    [lo, hi] = usualRange(e.n),
+    form = guideFor(e.n)?.form,
+    n = draft.items.length;
   const restName = (s) => Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + s % 60 + ' s' : '');
   return `<details class="more" data-n="${esc(e.n)}"${
     openMore === e.n ? ' open' : ''
@@ -255,12 +298,92 @@ function more(e, i) {
   }</select></label><label>Rest after a set<select data-t="${i}"><option value="0">Usual</option>${
     RESTS.map((x) => `<option value="${x}"${rests[e.n] === x ? ' selected' : ''}>${restName(x)}</option>`)
       .join('')
-  }</select></label></div><a class="x" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${
-    esc(encodeURIComponent('how to do ' + whole(e.n) + ' exercise'))
-  }">Watch how on YouTube</a>${i ? `<button class="x" data-a="up" data-i="${i}">Move up</button>` : ''}${
+  }</select></label></div>${
+    timed(e)
+      ? ''
+      : `<div class="row"><label>Reps to aim for<select data-g="${i}"><option value="">Usual, ${lo} to ${hi}</option>${
+        RANGES.map((x) =>
+          `<option value="${x}"${String(rule.reps) === String(x) ? ' selected' : ''}>${x[0]} to ${
+            x[1]
+          }</option>`
+        ).join('')
+      }</select></label><label>Add weight in steps of<select data-p="${i}"><option value="0">Usual, ${
+        usualStep(e)
+      } kg</option>${
+        STEPS.map((x) => `<option value="${x}"${rule.step === x ? ' selected' : ''}>${x} kg</option>`).join(
+          '',
+        )
+      }</select></label></div>`
+  }${EX[e.n] ? `<button class="x" data-a="hw" data-i="${i}">How to do it</button>` : ''}${
+    form ? `<button class="x" data-a="fm" data-i="${i}">Check form live</button>` : ''
+  }${i ? `<button class="x" data-a="up" data-i="${i}">Move up</button>` : ''}${
     i < n - 1 ? `<button class="x" data-a="dn" data-i="${i}">Move down</button>` : ''
   }<button class="x" data-a="rx" data-i="${i}">Remove</button></details>`;
 }
+// a lift that has not moved for a while: say so, with a lighter weight to try
+const stuckText = (e) => {
+  const s = draft.id ? null : stuck(list, e.n);
+  if (!s) return '';
+  const st = stepOf(e), light = Math.round(s.kg * .9 / st) * st;
+  return `<p>No new best in ${s.times} workouts. ${
+    light > 0 && light < s.kg ? 'Try a lighter day at about ' + k1(light) + ' kg, or' : 'You could'
+  } change the reps or swap it in More.</p>`;
+};
+const feel = (e, i) =>
+  done(e).length
+    ? `<div class="feel"><span>It felt</span>${
+      FELT.slice(1).map((word, k) =>
+        `<button data-a="fe" data-i="${i}" data-j="${k + 1}" aria-pressed="${e.f === k + 1}">${word}</button>`
+      ).join('')
+    }</div>`
+    : '';
+// the exercise to offer for a muscle: the one done last, or else the first one the gym can do
+const pickFor = (m) => {
+  const fits = (n) => !own.noGear.includes(gearOf(n)) && !draft.items.some((e) => e.n === n);
+  return list.flatMap((w) => w.items).find((e) => mus(e)[0] === m && fits(e.n))?.n ||
+    Object.keys(EX).find((n) => EX[n].split(' ')[0] === m && fits(n));
+};
+function drawTips() {
+  if (draft.id) return $('tips').innerHTML = '';
+  const miss = sets(draft) ? null : missed(list, plans.d, today()), week = weekSets(list, today()), left = {};
+  // sets already waiting in this workout count, so the tip does not ask for them again
+  draft.items.forEach((e) => week[mus(e)[0]] = (week[mus(e)[0]] || 0) + e.sets.length);
+  MUS.forEach((m) => own.goals[m] > (week[m] || 0) && (left[m] = own.goals[m] - (week[m] || 0)));
+  const short = Object.keys(left).sort((a, b) => left[b] - left[a]), add = short.length && pickFor(short[0]);
+  $('tips').innerHTML =
+    (miss && miss.name !== draft.ses
+      ? `<button data-do="${esc(miss.name)}">Do ${esc(miss.name)} now, planned for ${
+        nice(miss.date)
+      }</button>`
+      : '') +
+    (short.length
+      ? `<p>After this workout, still short this week: ${
+        short.slice(0, 4).map((m) => m + ' ' + count(left[m], 'set')).join(', ')
+      }.</p>${add ? `<button data-add="${esc(add)}">Add ${esc(add)}</button>` : ''}`
+      : '');
+}
+const addExercise = (n, m) => {
+  if (draft.items.some((e) => e.n.toLowerCase() === n.toLowerCase())) {
+    say(n + ' is already in this workout.');
+    return false;
+  }
+  draft.items.push({ n, m, sets: [1, 2, 3].map(() => ({ kg: '', r: '' })) });
+  drawLog();
+  return true;
+};
+$('tips').onclick = (e) => {
+  const d = e.target.dataset;
+  if (d.do) {
+    draft = { ...plan(d.do), date: draft.date, mins: draft.mins, start: draft.start };
+    drawLog();
+  }
+  if (
+    d.add &&
+    addExercise(d.add, EX[d.add] || mus(list.flatMap((w) => w.items).find((x) => x.n === d.add)).join(' '))
+  ) {
+    say(d.add + ' added at the bottom.');
+  }
+};
 function drawLog() {
   $('ses').innerHTML = [...new Set([...Object.keys(plans.s), 'Empty', draft.ses])].map((n) =>
     `<option>${esc(n)}</option>`
@@ -276,8 +399,8 @@ function drawLog() {
   $('exs').innerHTML = draft.items.map((e, i) => {
     const p = before({ ...draft, date: draft.date || today() }, e.n), ps = p ? done(p) : [];
     return `<div class="ex"><div class="top"><h2>${esc(e.n)}</h2></div>${
-      p ? `<p>Last time ${esc(line(p))}</p>` : ''
-    }<input class="memo" data-n="${i}" maxlength="120" aria-label="Note for ${
+      p ? `<p>Last time ${esc(line(p))}${p.f ? '. It felt ' + FELT[p.f].toLowerCase() : ''}</p>` : ''
+    }${stuckText(e)}<input class="memo" data-n="${i}" maxlength="120" aria-label="Note for ${
       esc(e.n)
     }" placeholder="Note, e.g. seat on 4" value="${
       esc(notes[e.n] || '')
@@ -301,12 +424,13 @@ function drawLog() {
       }).join('')
     }<button class="x" data-a="as" data-i="${i}">+ Add set</button>${
       e.sets.length > 1 ? `<button class="x" data-a="rs" data-i="${i}">Remove last set</button>` : ''
-    }${more(e, i)}</div>`;
+    }${feel(e, i)}${more(e, i)}</div>`;
   }).join('') ||
     '<p>' +
       (me && draft.ses === 'Empty' && !plans.d[new Date().getDay()] ? 'No session is planned today. ' : '') +
       'Pick a session above, or add an exercise.</p>';
   draft.items.forEach((_, i) => hint(i));
+  drawTips();
   keep();
 }
 $('keepp').onclick = () => {
@@ -346,6 +470,15 @@ $('exs').addEventListener('change', (e) => {
     else delete rests[n];
     store.set('rests', rests);
   }
+  if (d.g || d.p) {
+    const n = draft.items[d.g ?? d.p].n, rule = { ...own.rules[n] };
+    if (d.g) rule.reps = RANGES.find((x) => String(x) === e.target.value);
+    else rule.step = +e.target.value;
+    if (rule.reps || rule.step) own.rules[n] = rule;
+    else delete own.rules[n];
+    saveOwn();
+    hint(d.g ?? d.p);
+  }
   if (d.w && e.target.value) {
     const it = draft.items[d.w], n = e.target.value;
     if (done(it).length) {
@@ -362,6 +495,15 @@ $('exs').addEventListener('click', (e) => {
   const d = e.target.dataset;
   if (!d.a) return;
   const it = draft.items[d.i];
+  if (d.a === 'hw') {
+    openExercise(it.n, own.noGear);
+    return location.hash = 'library';
+  }
+  if (d.a === 'fm') {
+    location.hash = 'form';
+    return openLive(guideFor(it.n).form);
+  }
+  if (d.a === 'fe') it.f = it.f === +d.j ? 0 : +d.j;
   if (d.a === 'us') {
     const t = nextSet(it, prevOf(it));
     if (t && t.kg) it.sets[t.j].kg = k1(t.kg);
@@ -506,7 +648,7 @@ function loadUp() {
   if (t < b) return $('pout').textContent = 'That is lighter than the bar.';
   let left = (t - b) / 2;
   const out = [];
-  for (const x of [25, 20, 15, 10, 5, 2.5, 1.25]) {
+  for (const x of PLATES.filter((x) => !own.noPlates.includes(x))) {
     const n = Math.floor(left / x + 1e-9);
     if (n) {
       out.push((n > 1 ? n + ' × ' : '') + x);
@@ -543,12 +685,7 @@ $('newx').onchange = () => {
 $('addx').onclick = () => {
   const n = $('newx').value.trim();
   if (!n) return say('Type the exercise name first.');
-  if (draft.items.some((e) => e.n.toLowerCase() === n.toLowerCase())) {
-    return say(n + ' is already in this workout.');
-  }
-  draft.items.push({ n, m: EX[n] || $('newm').value, sets: [1, 2, 3].map(() => ({ kg: '', r: '' })) });
-  $('newx').value = '';
-  drawLog();
+  if (addExercise(n, EX[n] || $('newm').value)) $('newx').value = '';
 };
 $('save').onclick = async () => {
   if (!sets(draft)) return say('Enter reps for at least one set.');
@@ -574,7 +711,9 @@ $('save').onclick = async () => {
     date: draft.date || today(),
     mins: num(draft.mins),
     at: draft.at || Date.now(),
-    items: draft.items.map((e) => ({ n: e.n, m: e.m || '', sets: done(e) })).filter((e) => e.sets.length),
+    items: draft.items.map((e) => ({ n: e.n, m: e.m || '', ...(e.f && { f: e.f }), sets: done(e) })).filter((
+      e,
+    ) => e.sets.length),
   };
   draft.id = w.id;
   draft.at = w.at;
@@ -1339,31 +1478,38 @@ function drawTotals() {
   $('htotal').textContent = 'This month: ' + count(m.workouts, 'workout') + ', ' + fmt(m.kg) +
     ' kg. Since you started: ' + count(list.length, 'workout') + ', ' + fmt(all) + ' kg.';
 }
+$('goals').innerHTML = MUS.map((m) =>
+  `<label>${cap(m)}<select data-m="${m}"><option value="0">No target</option>${
+    [4, 6, 8, 10, 12, 14, 16, 18, 20].map((n) => `<option value="${n}">${n} sets</option>`).join('')
+  }</select></label>`
+).join('');
+$('goals').onchange = (e) => {
+  const { m } = e.target.dataset, n = +e.target.value;
+  if (n) own.goals[m] = n;
+  else delete own.goals[m];
+  saveOwn();
+  drawMuscles();
+  drawTips();
+};
 function drawMuscles() {
-  const now = today(),
-    week = iso(monday(now)),
-    last = lastTrained(list.filter((w) => w.date <= now)),
-    ms = {};
-  list.filter((w) => w.date >= week && w.date <= now).forEach((w) =>
-    w.items.forEach((e) => {
-      const m = mus(e)[0], q = done(e).length;
-      if (m && q) ms[m] = (ms[m] || 0) + q;
-    })
-  );
-  const names = MUS.filter((m) => ms[m]).sort((x, y) => ms[y] - ms[x]),
-    big = Math.max(1, ...names.map((m) => ms[m]));
-  const missed = MUS.filter((m) => !ms[m]).map((m) =>
+  $('goalbox').hidden = !list.length;
+  $('goals').querySelectorAll('select').forEach((x) => x.value = String(own.goals[x.dataset.m] || 0));
+  const now = today(), last = lastTrained(list.filter((w) => w.date <= now)), ms = weekSets(list, now);
+  const names = MUS.filter((m) => ms[m] || own.goals[m]).sort((x, y) => (ms[y] || 0) - (ms[x] || 0)),
+    big = Math.max(1, ...names.map((m) => ms[m] || 0));
+  const part = (m) => Math.min(100, (ms[m] || 0) / (own.goals[m] || big) * 100);
+  const none = MUS.filter((m) => !ms[m]).map((m) =>
     m + (last[m] ? ' (' + count(dayNo(now) - dayNo(last[m]), 'day') + ' ago)' : '')
   );
   $('mw').innerHTML = !list.length
     ? ''
     : '<h2>Sets this week</h2>' + names.map((m) =>
-      `<div class="mb"><span>${cap(m)}</span><i><b style="width:${ms[m] / big * 100}%"></b></i><span>${
-        ms[m]
+      `<div class="mb"><span>${cap(m)}</span><i><b style="width:${part(m)}%"></b></i><span>${ms[m] || 0}${
+        own.goals[m] ? ' of ' + own.goals[m] : ''
       }</span></div>`
     ).join('') +
       `<p>${
-        missed.length ? 'Nothing yet for ' + missed.join(', ') + '. ' : ''
+        none.length ? 'Nothing yet for ' + none.join(', ') + '. ' : ''
       }Counts the main muscle of each exercise.</p>`;
 }
 function drawProg() {
@@ -1602,6 +1748,23 @@ $('instb').onclick = async () => {
   await ask?.prompt();
   $('instb').hidden = true;
 };
+const ticks = (all, not, unit = '') =>
+  all.map((x) =>
+    `<label class="check"><input type="checkbox" value="${x}"${
+      not.includes(x) ? '' : ' checked'
+    }>${x}${unit}</label>`
+  ).join('');
+const unticked = (box) => [...$(box).querySelectorAll('input:not(:checked)')].map((x) => x.value);
+$('sgear').onchange = () => {
+  own.noGear = unticked('sgear');
+  saveOwn();
+  drawLog();
+};
+$('splates').onchange = () => {
+  own.noPlates = unticked('splates').map(Number);
+  saveOwn();
+  loadUp();
+};
 function drawSet() {
   $('sh').textContent = me ? 'Settings' : 'Set up Raj Mode';
   $('intro').hidden = !!me;
@@ -1643,6 +1806,8 @@ function drawSet() {
         plans.s[n].map((e) => esc(e[0]) + ' × ' + e[1]).join(', ') || 'No exercises yet.'
       }</p></div>`
     ).join('') || '<p>No sessions yet. Add one below.</p>';
+  $('sgear').innerHTML = ticks(GEAR, own.noGear);
+  $('splates').innerHTML = ticks(PLATES, own.noPlates);
   const b = store.get('backup', 0);
   $('blast').textContent = me
     ? (b ? 'Last backup: ' + nice(b) + '. ' : 'No backup yet. ') +
@@ -1770,6 +1935,7 @@ $('bout').onclick = async () => {
     weights: load('weights'),
     sizes: load('sizes'),
     rests,
+    coach: own,
   };
   if (
     await give(
@@ -1802,6 +1968,7 @@ const CLEAN = {
       items: arr(w.items).slice(0, 40).map((e) => ({
         n: str(e?.n, 60),
         m: mm(e?.m),
+        ...([1, 2, 3].includes(e?.f) && { f: e.f }),
         sets: arr(e?.sets).slice(0, 40).map((x) => ({ kg: num(x?.kg), r: num(x?.r) })),
       })),
     },
@@ -1838,14 +2005,14 @@ $('bin').onchange = async (e) => {
   try {
     // a shared plan may only bring a plan; a file with someone's records needs a clear yes
     if (d.kind === 'plan') d = { plans: d.plans };
-    const own = Object.keys(KEY).some((c) => load(c).length),
+    const mine = Object.keys(KEY).some((c) => load(c).length),
       holds = [
         ...Object.keys(KEY).map((c) => arr(d[c]).length),
         ...[d.notes, d.rests].map((o) => Object.keys(o ?? {}).length),
       ]
         .some(Boolean);
     if (
-      own && holds && !confirm(
+      mine && holds && !confirm(
         'This is a full backup with ' + count(arr(d.workouts).length, 'workout') +
           '. It is added to what is on this phone, and replaces entries that match. Only go on if it is your own backup.',
       )
@@ -1869,6 +2036,13 @@ $('bin').onchange = async (e) => {
     }
     Object.assign(rests, cleanRests(d.rests));
     store.set('rests', rests);
+    if (d.coach) {
+      const c = cleanCoach(d.coach);
+      Object.assign(own.goals, c.goals);
+      Object.assign(own.rules, c.rules);
+      if (!me) Object.assign(own, { noGear: c.noGear, noPlates: c.noPlates });
+      saveOwn();
+    }
     if (!all && !d.plans) return say('There is nothing to restore in that file.');
     if (okDate(d.saved) && d.saved <= today() && d.saved > store.get('backup', '')) {
       store.set('backup', d.saved);
@@ -1910,23 +2084,44 @@ $('bin').onchange = async (e) => {
 };
 
 // ===== Screens and start-up =====
-const VIEWS = ['log', 'form', 'card', 'food', 'weight', 'history', 'settings'];
+const VIEWS = ['log', 'form', 'library', 'card', 'food', 'weight', 'history', 'settings'];
 const view = () => {
   const h = location.hash.slice(1);
   return !me ? 'settings' : VIEWS.includes(h) ? h : 'log';
 };
+startLibrary({
+  add: (n) => {
+    if (addExercise(n, EX[n])) say(n + ' added to your workout in Log.');
+  },
+  live: (form) => {
+    location.hash = 'form';
+    openLive(form);
+  },
+  missing: () => own.noGear,
+});
+// keep the list as it is when it was opened for one exercise
+const drawLibraryOnce = () => $('blist').childElementCount || drawLibrary(own.noGear);
+$('gobrowse').onclick = () => {
+  $('bfind').value = $('bmus').value = '';
+  drawLibrary(own.noGear);
+};
+$('golive').onclick = () => openLive(draft.items.map((e) => guideFor(e.n)?.form).find(Boolean));
 function show() {
   const v = view();
   if (v !== 'form') resetForm();
   for (const i of VIEWS) $(i).hidden = i !== v;
   document.querySelector('nav').hidden = !me;
   document.querySelectorAll('nav a').forEach((a) =>
-    a.hash === '#' + (v === 'form' ? 'log' : v)
+    a.hash === '#' + (v === 'form' || v === 'library' ? 'log' : v)
       ? a.setAttribute('aria-current', 'page')
       : a.removeAttribute('aria-current')
   );
   scrollTo(0, 0);
-  v === 'food'
+  v === 'form'
+    ? showForm()
+    : v === 'library'
+    ? drawLibraryOnce()
+    : v === 'food'
     ? drawFood()
     : v === 'weight'
     ? drawWeight()

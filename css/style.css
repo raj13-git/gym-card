@@ -128,7 +128,7 @@ section {
 }
 .mb {
   display: grid;
-  grid-template-columns: 96px 1fr 28px;
+  grid-template-columns: 96px 1fr 48px;
   gap: 10px;
   align-items: center;
   margin: 8px 0;
@@ -423,4 +423,162 @@ input[type=range] {
 }
 #totals {
   margin-bottom: 24px;
+}
+
+/* Live camera, over the whole screen */
+#live {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #000;
+  padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+}
+body.filming {
+  overflow: hidden;
+}
+#live .bar {
+  display: flex;
+  gap: 6px;
+}
+#live .bar select {
+  flex: 1;
+  font-size: 16px;
+}
+#live .bar button {
+  width: auto;
+  font-size: 15px;
+  padding: 8px 10px;
+}
+#lsay[aria-pressed=true] {
+  border-color: var(--hot);
+  color: var(--hot);
+}
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+#lcan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#lcount {
+  position: absolute;
+  left: 10px;
+  top: 0;
+  font-size: 96px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 14px #000;
+}
+#ldemo {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 116px;
+  border-radius: 12px;
+  background: rgba(23,19,20,.8);
+}
+#lcue {
+  margin: 0;
+  min-height: 2.6em;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--ink);
+}
+#fdemo {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  border-radius: 14px;
+  background: var(--pan);
+}
+
+/* How to do an exercise */
+#fhow ol,
+.how ol {
+  margin: 12px 0;
+  padding-left: 22px;
+}
+#fhow li,
+.how li {
+  margin: 6px 0;
+}
+#fhow b,
+.how b {
+  display: block;
+  color: var(--ink);
+}
+.pics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px;
+}
+.pics img {
+  width: 100%;
+  height: 170px;
+  object-fit: contain;
+}
+#blist details {
+  border-top: 1px solid var(--line);
+}
+#blist summary span {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 400;
+}
+#blist summary {
+  color: var(--ink);
+}
+.how {
+  padding-bottom: 14px;
+}
+.how button {
+  margin-top: 8px;
+}
+
+/* Choices */
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-bottom: 14px;
+}
+.feel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.feel button {
+  width: auto;
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.feel button[aria-pressed=true] {
+  background: var(--hot);
+  border-color: var(--hot);
+  color: #26100b;
+}
+#tips:not(:empty) {
+  margin: 10px 0 16px;
+}
+#tips button {
+  margin-bottom: 8px;
 }

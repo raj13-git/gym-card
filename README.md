@@ -30,6 +30,9 @@ The camera picture and videos are read on the phone. Nothing is uploaded or kept
 | `js/exercises.js` | Exercises, muscles and starter plans |
 | `js/form-check.js` | Form check screen |
 | `js/form-analysis.js` | Turns joints into angles, reps and results |
+| `js/form-demo.js` | The moving figure that shows each exercise |
+| `js/library.js`, `js/guides.js` | Exercises screen, its steps and drawings |
+| `pictures/` | Exercise drawings by Everkinetic, CC BY-SA 4.0 |
 | `js/workouts.js` | Sums: 1RM, warm-ups, records, streak, month, CSV |
 | `js/helpers.js` | Small tools shared by every screen |
 | `js/news.js` | Version number and What's new |

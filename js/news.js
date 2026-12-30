@@ -1,5 +1,14 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['1.6', '30 Dec 2026', [
+    'Form check opens the live camera straight away, tells you where to stand, and says what to fix after each rep.',
+    'It now covers 15 kinds of exercise, from squats and presses to push-ups and planks.',
+    'Exercises: steps, drawings, usual mistakes and an easier start for each one.',
+    'Weekly targets for each muscle, in History.',
+    'A note when a lift has not improved for a while.',
+    'Choose your own reps and weight steps, and say how hard it felt.',
+    'Pick up a session you missed. Tell the app what your gym has, in Settings.',
+  ]],
   ['1.5.1', '30 Dec 2026', [
     'Safer when you open a file from someone else.',
   ]],

@@ -38,10 +38,40 @@ export function warmUp(e, kg) {
 }
 
 // Other exercises for the same main muscle, when a machine is taken.
-export const swaps = (e, taken) =>
+export const swaps = (e, taken, missing = []) =>
   Object.keys(EX).filter((n) =>
-    EX[n].split(' ')[0] === mus(e)[0] && !taken.some((t) => t.toLowerCase() === n.toLowerCase())
+    EX[n].split(' ')[0] === mus(e)[0] && !missing.includes(gearOf(n)) &&
+    !taken.some((t) => t.toLowerCase() === n.toLowerCase())
   );
+
+// What an exercise needs, or '' for body weight and names the app does not know.
+export const GEAR = ['Barbell', 'Dumbbells', 'Cables', 'Machines', 'Smith machine'];
+const NEEDS = [
+  [/smith/i, 'Smith machine'],
+  [/\bDB\b|goblet|hammer|arnold|lateral raise$|^single-leg rdl|overhead triceps/i, 'Dumbbells'],
+  [
+    /machine|leg press|leg curl|leg extension|pec fly|hack|(seated|standing) calf|back extension/i,
+    'Machines',
+  ],
+  [/cable|pulldown|pushdown|face pull/i, 'Cables'],
+  [
+    /barbell|bench press|^(back |front )?squats?$|deadlift|rdl|overhead press|skull|hip thrust|preacher|flat press/i,
+    'Barbell',
+  ],
+];
+export const gearOf = (n) => n in EX ? NEEDS.find(([names]) => names.test(n))?.[1] ?? '' : '';
+
+// An exercise is stuck when the last three times were no better than before that.
+export function stuck(list, name) {
+  const past = list.flatMap((w) => w.items.filter((e) => e.n === name && orm(e) > 0));
+  if (past.length < 4) return null;
+  const best = Math.max(...past.slice(3).map(orm));
+  if (Math.max(...past.slice(0, 3).map(orm)) > best * 1.0005) return null;
+  return {
+    times: past.findLastIndex((e) => orm(e) >= best * .9995),
+    kg: Math.max(...done(past[0]).map((s) => s.kg)),
+  };
+}
 
 // ===== One workout =====
 export const vol = (w) => w.items.reduce((sum, e) => sum + lifted(e), 0);
@@ -82,6 +112,31 @@ export function calendar(list, now, weeks) {
     d.setDate(d.getDate() + 1);
   }
   return out;
+}
+
+// Sets for each main muscle from Monday up to today.
+export function weekSets(list, now) {
+  const week = iso(monday(now)), out = {};
+  list.filter((w) => w.date >= week && w.date <= now).forEach((w) =>
+    w.items.forEach((e) => {
+      const m = mus(e)[0], n = done(e).length;
+      if (m && n) out[m] = (out[m] || 0) + n;
+    })
+  );
+  return out;
+}
+
+// A session planned in the last three days that has not been done since. days: session names from Sunday.
+export function missed(list, days, now) {
+  for (const back of [3, 2, 1]) {
+    const d = parseDay(now);
+    d.setDate(d.getDate() - back);
+    const date = iso(d), name = days[d.getDay()];
+    if (!name || name === days[parseDay(now).getDay()]) continue;
+    if (!list.some((w) => w.date < date)) continue; // the person had not started yet
+    if (!list.some((w) => w.ses === name && w.date >= date)) return { name, date };
+  }
+  return null;
 }
 
 // The last day each main muscle was trained.
@@ -144,6 +199,7 @@ export function monthSum(list, month) {
   };
 }
 
+export const FELT = ['', 'Easy', 'Good', 'Very hard'];
 // A table for Excel or Google Sheets, one row a set.
 export function csv(list) {
   const cell = (v) => {
@@ -152,7 +208,7 @@ export function csv(list) {
     const t = String(v).replace(/[\t\r\n;|]+/g, ' ').replace(/(^|,)(\s*)(?=[=+\-@])/g, "$1$2'");
     return '"' + t.replace(/"/g, '""') + '"';
   };
-  const rows = [['Date', 'Workout', 'Minutes', 'Exercise', 'Set', 'Weight kg', 'Reps', 'Seconds']];
+  const rows = [['Date', 'Workout', 'Minutes', 'Exercise', 'Set', 'Weight kg', 'Reps', 'Seconds', 'Felt']];
   [...list].reverse().forEach((w) =>
     w.items.forEach((e) =>
       done(e).forEach((s, i) =>
@@ -165,6 +221,7 @@ export function csv(list) {
           s.kg || '',
           timed(e) ? '' : s.r,
           timed(e) ? s.r : '',
+          FELT[e.f] || '',
         ])
       )
     )

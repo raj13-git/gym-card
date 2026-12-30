@@ -69,7 +69,9 @@
           </div>
           <p id="pout" role="status"></p>
         </details>
-        <a class="tool" href="#form">Check your form</a>
+        <a class="tool" href="#form" id="golive">Check my form with the live camera</a>
+        <a class="tool" href="#library" id="gobrowse">Browse exercises and how to do them</a>
+        <div id="tips"></div>
         <div id="exs"></div>
         <div class="ex">
           <h2>Add an exercise</h2>
@@ -89,6 +91,28 @@
         <button id="keepp" hidden style="margin-bottom:10px"></button>
         <button class="go" id="save">Save and make card</button>
         <button class="x" id="clear">Clear this workout</button>
+      </section>
+
+      <section id="library" hidden>
+        <div class="top">
+          <h1>Exercises</h1>
+          <a class="link" href="#log">Back to Log</a>
+        </div>
+        <div class="row">
+          <label>
+            Muscle
+            <select id="bmus"></select>
+          </label>
+          <label>
+            Search
+            <input id="bfind" type="search" maxlength="60" autocomplete="off" placeholder="e.g. row">
+          </label>
+        </div>
+        <p id="bnum" role="status"></p>
+        <div id="blist"></div>
+        <p>
+          Drawings by <a class="link" href="https://github.com/everkinetic/data" target="_blank" rel="noopener noreferrer">Everkinetic</a>, used under <a class="link" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Stop if something hurts. If you are injured or have a health condition, ask a professional first.
+        </p>
       </section>
 
       <section id="card" hidden>
@@ -117,32 +141,13 @@
           <h1>Form check</h1>
           <a class="link" href="#log">Back to Log</a>
         </div>
-        <div class="row">
-          <label>
-            Exercise
-            <select id="flift">
-              <option value="squat">Squat</option>
-              <option value="rdl">Romanian deadlift</option>
-              <option value="press">Shoulder press</option>
-            </select>
-          </label>
-        </div>
-        <p id="fhow"></p>
-        <h2>Live</h2>
-        <div class="row">
-          <label>
-            Camera
-            <select id="fcam">
-              <option value="user">Front, so you see yourself</option>
-              <option value="environment">Back</option>
-            </select>
-          </label>
-        </div>
-        <label class="check">
-          <input type="checkbox" id="fsay">
-          Count reps out loud
+        <label>
+          Exercise
+          <select id="flift"></select>
         </label>
-        <button class="go" id="flive">Start live check</button>
+        <canvas id="fdemo" width="600" height="400" role="img" aria-label="A moving figure doing the exercise"></canvas>
+        <button class="go" id="flive">Open live camera</button>
+        <div id="fhow"></div>
         <h2>From a video</h2>
         <label>
           One set, up to 90 seconds
@@ -159,7 +164,7 @@
           <button class="go" id="fshare">Share or save this picture</button>
         </div>
         <p>
-          A rough guide, not a coach. It cannot see a rounded back, and machines, plates or other people can hide your joints. Stop if something hurts. Video stays on this phone and is not saved in Raj Mode.
+          A rough guide, not a coach. Machines, plates or other people can hide your joints. Stop if something hurts. Video stays on this phone and is not saved in Raj Mode.
         </p>
       </section>
 
@@ -258,6 +263,11 @@
           <button id="hmonth">Make a card for the month</button>
         </div>
         <div id="mw"></div>
+        <details id="goalbox" hidden>
+          <summary>Set weekly targets</summary>
+          <p>How many sets a week you want for each muscle. Many people start with about 10. Raj Mode then tells you what is still short.</p>
+          <div class="row" id="goals"></div>
+        </details>
         <div id="prog">
           <label>
             Progress in
@@ -347,6 +357,13 @@
             </div>
             <button id="splans">Share my plan with a friend</button>
           </div>
+          <div class="sec">
+            <h2>My gym has</h2>
+            <p>Untick what your gym does not have. Swaps and suggestions then leave it out.</p>
+            <div class="ticks" id="sgear"></div>
+            <h2>Plates I can use, kg</h2>
+            <div class="ticks" id="splates"></div>
+          </div>
         </div>
         <div class="sec">
           <h2>Backup</h2>
@@ -386,6 +403,21 @@
         </div>
       </section>
     </main>
+    <div id="live" role="dialog" aria-modal="true" aria-label="Live form check" hidden>
+      <div class="bar">
+        <select id="llift" aria-label="Exercise"></select>
+        <button id="lsay" aria-pressed="true">Voice</button>
+        <button id="lflip">Flip</button>
+        <button id="lclose">Close</button>
+      </div>
+      <div class="stage">
+        <canvas id="lcan" role="img" aria-label="Live camera with your joints traced"></canvas>
+        <b id="lcount"></b>
+        <canvas id="ldemo" width="300" height="300" role="img" aria-label="A moving figure doing the exercise"></canvas>
+      </div>
+      <p id="lcue" role="status"></p>
+      <button class="go" id="ldone">Finish and see results</button>
+    </div>
     <div id="rest" hidden>
       <div>
         <b id="restt"></b>

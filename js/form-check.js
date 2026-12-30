@@ -1,21 +1,22 @@
 // Form check screen: traces joints in a video, or live from the camera. Nothing is uploaded or kept.
 // The tracker is Google's MediaPipe (Apache 2.0). It tries to send usage numbers to Google, but the page's
 // security rule only lets it talk to this site.
-import { $, count, esc, font, give, HOT, newCanvas, say, text, today } from './helpers.js';
+import * as form from './form-analysis.js';
+import { playDemo } from './form-demo.js';
+import { guideFor } from './guides.js';
+import { $, count, esc, font, give, HOT, newCanvas, say, store, text, today } from './helpers.js';
 
 const TRACKER = new URL('../vendor/mediapipe-1.5.0/', import.meta.url).href;
-const SIDE_ON = 'Film from the side with your whole body in view, feet included. ' +
-  'Stand the phone still at about hip height.';
-const HOW = {
-  squat: SIDE_ON,
-  rdl: SIDE_ON,
-  press: 'Film from the side or a little in front, with your hips, elbows and hands in view the whole time.',
+const WHERE = {
+  side: 'Stand the phone still, to your side, about as high as your hips when you stand.',
+  front: 'Stand the phone still, in front of you, about as high as your chest.',
+  any: 'Stand the phone still, to your side or in front of you.',
 };
+const GOAL = '#5fd38a'; // the traced joints turn this colour when the rep is far enough
 const MAX_VIDEO = 90; // seconds
 const MAX_LIVE = 180;
 const MAX_SIDE = 640; // pixels, enough for the tracker and light on the phone
 
-let form = null; // form-analysis.js, loaded on first use
 let tracker = null;
 let trackerTime = 0; // the tracker needs a clock that only goes up
 let job = 0; // goes up on every new start or stop, so older work knows it is out of date
@@ -23,15 +24,16 @@ let result = null; // {lift, side, reps, frames} for a video, plus {pictures} fo
 let camera = null;
 let screenLock = null;
 let endLive = null;
+let stopDemo = () => {};
+let facing = store.get('cam', 'user') === 'environment' ? 'environment' : 'user';
 
 const video = $('fv');
-const canvas = $('fcan');
+let canvas = $('fcan'); // the live camera has its own
 const status = (message) => $('fstat').textContent = message;
 const lift = () => $('flift').value;
 
 // ===== Loading =====
 async function loadTracker() {
-  form ??= await import('./form-analysis.js');
   if (tracker) return;
   const { PoseLandmarker } = await import(TRACKER + 'vision_bundle.mjs');
   tracker = await PoseLandmarker.createFromOptions({
@@ -68,6 +70,7 @@ const nextFrame = (then) =>
 export function resetForm() {
   job++;
   endLive = null;
+  closeLive();
   video.pause();
   camera?.getTracks().forEach((track) => track.stop());
   camera = null;
@@ -84,10 +87,32 @@ export function resetForm() {
   status('');
 }
 
+function closeLive() {
+  $('live').hidden = true;
+  document.body.classList.remove('filming');
+  canvas = $('fcan');
+  if (location.hash === '#form') showDemo($('fdemo'));
+  else stopDemo();
+}
+
+function showDemo(where) {
+  stopDemo();
+  stopDemo = playDemo(where, lift());
+}
+
 function fail(message) {
   resetForm();
   status(message);
 }
+
+function fitCanvas() {
+  const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+}
+
+const NO_TRACKER = 'The tracker could not start. Check your internet and try again. ' +
+  'If it keeps failing, this phone or browser may be too old for it.';
 
 // Loads the tracker and sizes the picture. Returns false if it failed or the person moved on.
 async function prepare(id) {
@@ -96,26 +121,26 @@ async function prepare(id) {
     await loadTracker();
   } catch {
     if (id === job) {
-      fail(
-        'The tracker could not start. Check your internet and try again. ' +
-          'If it keeps failing, this phone or browser may be too old for it.',
-      );
+      fail(NO_TRACKER);
     }
     return false;
   }
   if (id !== job) return false;
-  const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
+  fitCanvas();
   canvas.hidden = $('fstop').hidden = false;
   $('fstat').scrollIntoView({ block: 'start' });
   return true;
 }
 
 // ===== Tracking and drawing =====
-function track() {
+function paint(mirrored) {
   const pen = canvas.getContext('2d', { willReadFrequently: true });
+  if (mirrored) pen.setTransform(-1, 0, 0, 1, canvas.width, 0);
   pen.drawImage(video, 0, 0, canvas.width, canvas.height);
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function track() {
   trackerTime = Math.max(trackerTime + 1, Math.round(performance.now()));
   const points = tracker.detectForVideo(canvas, trackerTime).landmarks[0];
   return points
@@ -139,10 +164,11 @@ function drawTrace(points, side, name) {
   };
   form.BONES.forEach(([a, b]) => line(points[a], points[b], 'rgba(255,255,255,.75)', 2.5));
 
-  const joints = form.sideOf(points, side), main = form.MAIN[name].map((joint) => joints[joint]);
+  const joints = form.sideOf(points, side), main = form.LIFTS[name].main.map((joint) => joints[joint]);
+  const colour = form.onGoal(points, side, name) ? GOAL : HOT;
   if (!main.every(clear)) return;
-  line(main[0], main[1], HOT, 5);
-  line(main[1], main[2], HOT, 5);
+  line(main[0], main[1], colour, 5);
+  line(main[1], main[2], colour, 5);
   pen.fillStyle = '#fff';
   for (const q of main) {
     pen.beginPath();
@@ -193,6 +219,7 @@ async function checkVideo(file) {
         try {
           if (time > last) {
             last = time;
+            paint();
             const points = track();
             frames.push({ t: time, p: points });
             drawTrace(points, form.nearSide(frames.slice(-15), name), name);
@@ -228,16 +255,46 @@ const CAMERA_PROBLEMS = {
   NotReadableError: 'Another app is using the camera. Close it and try again.',
 };
 
-async function checkLive() {
+const talk = () => $('lsay').getAttribute('aria-pressed') === 'true';
+const tell = (words) => $('lcue').textContent = words;
+const newSet = () => ({
+  name: lift(),
+  frames: [],
+  pictures: [], // the hardest moment of each rep
+  best: null,
+  reps: 0,
+  start: performance.now(),
+  ready: false, // the camera has seen everything it needs at least once
+  place: { now: null, frames: 0, shown: null },
+  lastCue: '',
+  spoken: 0,
+});
+
+// Opens the camera over the whole screen straight away. The tracker can still be loading behind it.
+export async function openLive(name) {
+  if (name && form.LIFTS[name]) $('flift').value = name;
+  explain();
   resetForm();
-  const id = job, name = lift();
+  const id = job;
   if (!navigator.mediaDevices?.getUserMedia) {
     return fail('This browser cannot use the camera here. Pick a video instead.');
   }
+  canvas = $('lcan');
+  canvas.width = canvas.height = 1;
+  $('live').hidden = false;
+  document.body.classList.add('filming');
+  $('llift').value = lift();
+  $('lcount').textContent = '';
+  showDemo($('ldemo'));
+  $('ldemo').hidden = false;
+  tell('Allow the camera if your phone asks. Nothing is recorded or sent.');
+  if (talk()) speak(' '); // a phone only lets an app talk later if it starts from a tap
+  $('lclose').focus();
+
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: $('fcam').value, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
     });
     if (id !== job) return stream.getTracks().forEach((track) => track.stop());
     camera = stream;
@@ -248,65 +305,125 @@ async function checkLive() {
     if (id === job) fail(CAMERA_PROBLEMS[error?.name] ?? 'The camera could not start. Try again.');
     return;
   }
-  if (id !== job || !await prepare(id)) return;
+  if (id !== job) return;
+  fitCanvas();
   navigator.wakeLock?.request('screen').then((lock) => id === job ? screenLock = lock : lock.release())
     .catch(() => {});
+  runLive(id);
 
-  const frames = [], pictures = [], start = performance.now();
-  let best = null, reps = 0;
+  if (!tracker) tell('Getting the tracker ready. The first time it downloads about 20 MB.');
+  try {
+    await loadTracker();
+  } catch {
+    if (id === job) fail(NO_TRACKER);
+  }
+}
+
+function runLive(id) {
+  let set = newSet();
   const finish = () => {
     if (id !== job) return;
-    endLive = null;
-    job++;
-    camera?.getTracks().forEach((track) => track.stop());
-    camera = null;
-    screenLock?.release().catch(() => {});
-    screenLock = null;
-    video.srcObject = null;
+    const { frames, name, pictures } = set;
+    const seen = frames.some((frame) => frame.p), last = copyOf(canvas);
+    resetForm();
+    if (!seen) return status('The camera did not see you yet. Tap Open live camera to try again.');
+    canvas.width = last.width;
+    canvas.height = last.height;
+    canvas.getContext('2d').drawImage(last, 0, 0);
+    canvas.hidden = false;
     showResult(frames, name, pictures);
+    $('fstat').scrollIntoView({ block: 'start' });
   };
   endLive = finish;
   camera.getVideoTracks()[0].onended = finish;
 
   const step = () => {
     if (id !== job) return;
-    const time = (performance.now() - start) / 1000;
-    if (time > MAX_LIVE) return finish();
+    if (set.name !== lift()) { // another exercise was picked: start a new set
+      set = newSet();
+      $('lcount').textContent = '';
+      $('ldemo').hidden = false;
+      showDemo($('ldemo'));
+    }
     // the phone was turned: carry on with the new shape
     const wide = video.videoWidth > video.videoHeight;
-    if (wide !== (canvas.width > canvas.height) && video.videoWidth !== video.videoHeight) {
-      [canvas.width, canvas.height] = [canvas.height, canvas.width];
-    }
-    let points;
-    try {
-      points = track();
-    } catch {
-      return fail('The check stopped partway. Try again.');
-    }
-    frames.push({ t: time, p: points });
-    const side = form.nearSide(frames.slice(-15), name);
-    drawTrace(points, side, name);
-
-    // keep the picture of the hardest moment of the rep that is going on
-    const effort = points ? form.effort(points, side, name) : 0;
-    if (effort > (best?.effort ?? 0)) best = { effort, time, picture: copyOf(canvas) };
-    const found = form.analyse(frames, name).reps;
-    if (found.length > reps) {
-      reps = found.length;
-      if (best) pictures.push(best);
-      best = null;
-      if ($('fsay').checked) speak(String(reps));
-    }
-    bigCount(reps);
-    status(
-      points
-        ? 'Tracking. Tap Finish after your set.'
-        : 'Looking for you. Step back until your whole body shows.',
-    );
+    if (wide !== (canvas.width > canvas.height) && video.videoWidth !== video.videoHeight) fitCanvas();
+    paint(facing === 'user');
+    if (tracker) {
+      const time = (performance.now() - set.start) / 1000;
+      if (time > MAX_LIVE) return finish();
+      try {
+        coach(set, track(), time);
+      } catch {
+        return fail('The check stopped partway. Try again.');
+      }
+    } else set.start = performance.now();
     nextFrame(step);
   };
-  $('fstop').textContent = 'Finish';
   nextFrame(step);
+}
+
+// One frame of the live check: place first, then reps and what to fix.
+function coach(set, points, time) {
+  const { name, frames, place } = set, held = !!form.LIFTS[name].hold;
+  frames.push({ t: time, p: points });
+  const side = form.nearSide(frames.slice(-15), name);
+
+  // only speak up about the place once it has been wrong for a moment, and be slower to interrupt a set
+  const fix = form.position(points, canvas.width, canvas.height, name);
+  if (fix === place.now) place.frames++;
+  else [place.now, place.frames] = [fix, 1];
+  if (place.frames >= (set.ready ? 25 : 6) && place.shown !== fix) {
+    place.shown = fix;
+    if (fix) {
+      tell(fix + '.');
+      if (time - set.spoken > 3) aloud(set, time, fix);
+    } else {
+      tell(
+        set.ready
+          ? 'I can see you again.'
+          : held
+          ? 'Good position. Hold it.'
+          : 'Good position. Start your set.',
+      );
+      if (!set.ready) aloud(set, time, held ? 'Good position. Hold it.' : 'Good position. Start.');
+      set.ready = true;
+    }
+  }
+
+  const found = form.analyse(frames, name);
+  if (held) {
+    if (found.now !== set.reps && found.now) {
+      set.reps = found.now;
+      $('ldemo').hidden = true;
+      $('lcount').textContent = found.now + ' s';
+      if (found.now % 10 === 0) aloud(set, time, found.now + ' seconds');
+    }
+    drawTrace(points, side, name);
+    return;
+  }
+  drawTrace(points, side, name);
+  // keep the picture of the hardest moment of the rep that is going on
+  const effort = points ? form.effort(points, side, name) : 0;
+  if (effort > (set.best?.effort ?? 0)) set.best = { effort, picture: copyOf(canvas) };
+  if (found.reps.length <= set.reps) return;
+  set.reps = found.reps.length;
+  set.ready = true;
+  if (set.best) set.pictures.push(set.best);
+  set.best = null;
+  $('ldemo').hidden = true;
+  $('lcount').textContent = set.reps;
+  const cue = found.wrongView ? '' : form.cue(found.reps.at(-1), name);
+  tell(found.wrongView ? 'Counting only. Turn so I can check your form.' : cue ? cue + '.' : 'Good rep.');
+  // the same advice is not repeated out loud on every rep
+  const repeat = cue && (cue !== set.lastCue || set.reps % 3 === 0);
+  aloud(set, time, set.reps + (repeat ? '. ' + cue : ''));
+  set.lastCue = cue;
+}
+
+function aloud(set, time, words) {
+  set.spoken = time;
+  if (talk()) speak(words);
 }
 
 function copyOf(source) {
@@ -315,26 +432,18 @@ function copyOf(source) {
   return copy;
 }
 
-function bigCount(n) {
-  const pen = canvas.getContext('2d'), unit = Math.max(canvas.width, canvas.height) / MAX_SIDE;
-  pen.shadowColor = '#000';
-  pen.shadowBlur = 12 * unit;
-  text(pen, String(n), 20 * unit, 82 * unit, font(84 * unit, 700));
-  pen.shadowBlur = 0;
-}
-
 function speak(words) {
   try {
     speechSynthesis.cancel();
     speechSynthesis.speak(new SpeechSynthesisUtterance(words));
-  } catch { /* counting out loud is a nicety */ }
+  } catch { /* talking is optional, the words are on screen too */ }
 }
 
 // ===== Result =====
 function showResult(frames, name, pictures) {
   const found = form.analyse(frames, name), n = found.reps.length;
   result = { frames, lift: name, side: found.side, reps: found.reps, pictures };
-  const badAngle = form.LIFTS[name].side && found.front, notes = [];
+  const { limit, hold } = form.LIFTS[name], badAngle = found.wrongView, notes = [];
   if (found.cover < .6) {
     notes.push([
       'Hard to see you',
@@ -345,26 +454,36 @@ function showResult(frames, name, pictures) {
   if (badAngle) {
     notes.push([
       'Camera angle',
-      'This looks filmed from the front or back. Angles are only fair from the side, so they are left out.',
+      (form.LIFTS[name].view === 'side'
+        ? 'This looks filmed from the front or back. Angles are only fair from the side'
+        : 'This looks filmed from the side. Angles are only fair from the front') + ', so they are left out.',
     ]);
   }
-  if (!n) {
+  if (hold && found.secs) notes.push(...found.notes);
+  else if (!n) {
     notes.push([
-      'No full reps found',
-      'Check that the right exercise is picked and that your whole body is in view. ' +
-      'Very shallow reps are not counted.',
+      hold ? 'No plank found' : 'No full reps found',
+      'Check that the right exercise is picked and that your whole body is in view.' +
+      (hold ? '' : ' Very shallow reps are not counted.'),
     ]);
   } else if (!badAngle) {
     notes.push(...found.notes);
     notes.push(['Angles', '180° is a straight joint. Expect them to be off by several degrees.']);
   }
+  if (limit) notes.push(['What the camera cannot check', limit]);
   $('fnotes').innerHTML = notes.map(([title, words]) => `<p><b>${esc(title)}</b>${esc(words)}</p>`).join('');
   $('freps').innerHTML = found.reps.map((_, i) => `<button data-r="${i}">Rep ${i + 1}</button>`).join('');
   $('fplay').hidden = !!pictures;
   $('fshare').hidden = !frames.some((frame) => frame.p);
   $('fstop').hidden = true;
   $('fres').hidden = false;
-  status(n ? count(n, 'rep') + ' counted.' : '');
+  status(
+    n
+      ? count(n, 'rep') + ' counted.'
+      : hold && found.secs
+      ? 'Held for ' + count(found.secs, 'second') + '.'
+      : '',
+  );
   showRep(0);
 }
 
@@ -437,22 +556,60 @@ function sharePicture() {
 }
 
 // ===== Buttons =====
-const explain = () => $('fhow').textContent = HOW[lift()];
+const GROUPS = [...new Set(Object.values(form.LIFTS).map((l) => l.group))];
+$('flift').innerHTML = $('llift').innerHTML = GROUPS.map((group) =>
+  `<optgroup label="${group}">${
+    Object.entries(form.LIFTS).filter(([, l]) => l.group === group)
+      .map(([key, l]) => `<option value="${key}">${l.name}</option>`).join('')
+  }</optgroup>`
+).join('');
+function explain() {
+  const l = form.LIFTS[lift()], guide = guideFor(l.name);
+  $('fhow').innerHTML = `<ol>${guide.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` +
+    `<p><b>Usual mistake</b>${esc(guide.mistake)}</p><p><b>Where to put the phone</b>${WHERE[l.view]}</p>` +
+    (l.limit ? `<p><b>What the camera cannot check</b>${esc(l.limit)}</p>` : '');
+}
 explain();
+export const showForm = () => {
+  if ($('live').hidden) showDemo($('fdemo'));
+};
 $('flift').onchange = () => {
   explain();
-  if (!result && $('fstop').hidden) return;
-  resetForm();
-  status('Start again for this exercise.');
+  const busy = result || !$('fstop').hidden;
+  if (busy) resetForm();
+  showDemo($('fdemo'));
+  if (busy) status('Start again for this exercise.');
 };
 $('fvid').onchange = (event) => {
   const file = event.target.files[0];
   event.target.value = '';
-  $('fstop').textContent = 'Stop';
   if (file) checkVideo(file);
 };
-$('flive').onclick = checkLive;
-$('fstop').onclick = () => endLive ? endLive() : fail('Stopped.');
+$('flive').onclick = () => openLive();
+$('fstop').onclick = () => fail('Stopped.');
+$('llift').onchange = () => {
+  $('flift').value = $('llift').value;
+  explain();
+  tell('');
+};
+$('lclose').onclick = () => resetForm();
+$('ldone').onclick = () => endLive ? endLive() : resetForm();
+$('lflip').onclick = () => {
+  facing = facing === 'user' ? 'environment' : 'user';
+  store.set('cam', facing);
+  openLive();
+};
+$('lsay').setAttribute('aria-pressed', store.get('say', true) !== false);
+$('lsay').onclick = () => {
+  const on = !talk();
+  $('lsay').setAttribute('aria-pressed', on);
+  store.set('say', on);
+  if (on) speak('Voice on');
+  else globalThis.speechSynthesis?.cancel();
+};
+addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('live').hidden) resetForm();
+});
 $('freps').onclick = (event) => {
   const i = event.target.dataset.r;
   if (i !== undefined && result) showRep(+i);

@@ -2,7 +2,7 @@
 // A new version is fetched behind the scenes and shows on the next open,
 // or when the person taps Update now.
 // On every release, raise the number in CACHE. Keep the "gym-card-" start: it is how old copies are found.
-const CACHE = 'gym-card-v6';
+const CACHE = 'gym-card-v7';
 const FILES = [
   './',
   'manifest.webmanifest',
@@ -11,7 +11,10 @@ const FILES = [
   'js/exercises.js',
   'js/form-analysis.js',
   'js/form-check.js',
+  'js/form-demo.js',
+  'js/guides.js',
   'js/helpers.js',
+  'js/library.js',
   'js/news.js',
   'js/workouts.js',
   'icons/icon-180.png',
@@ -19,9 +22,11 @@ const FILES = [
   'icons/icon-512.png',
 ];
 
-// The form check tracker is large and never changes under this folder name, so it is fetched once and kept.
-const TRACKER_CACHE = 'raj-form-1.5.0';
-const TRACKER_PATH = '/vendor/mediapipe-1.5.0/';
+// Files that never change under their name are fetched once, when first used, and kept across versions.
+const KEPT = [
+  ['/vendor/mediapipe-1.5.0/', 'raj-form-1.5.0'], // the form check tracker, about 20 MB
+  ['/pictures/', 'raj-pictures-1'],
+];
 
 async function install() {
   const cache = await caches.open(CACHE);
@@ -36,8 +41,8 @@ async function activate() {
   await clients.claim();
 }
 
-async function trackerFile(event) {
-  const cache = await caches.open(TRACKER_CACHE);
+async function keptFile(event, name) {
+  const cache = await caches.open(name);
   const saved = await cache.match(event.request, { ignoreSearch: true });
   if (saved) return saved;
   const fresh = await fetch(event.request);
@@ -64,5 +69,6 @@ addEventListener('activate', (event) => event.waitUntil(activate()));
 addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin) return;
-  event.respondWith(url.pathname.includes(TRACKER_PATH) ? trackerFile(event) : appFile(event));
+  const kept = KEPT.find(([path]) => url.pathname.includes(path));
+  event.respondWith(kept ? keptFile(event, kept[1]) : appFile(event));
 });
