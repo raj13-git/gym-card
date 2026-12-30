@@ -375,3 +375,9 @@ input[type=range] {
 #sback {
   margin-top: 10px;
 }
+#ready {
+  margin-bottom: 20px;
+}
+#ready p {
+  margin-top: 0;
+}

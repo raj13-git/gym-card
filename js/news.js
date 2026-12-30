@@ -1,5 +1,8 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['1.4.1', '30 Dec 2026', [
+    'A button to update when a new version is ready.',
+  ]],
   ['1.4', '30 Dec 2026', [
     'Form check: see your joints traced and your reps counted, live or in a video.',
     'Popular splits to pick in Settings, or add one session at a time.',

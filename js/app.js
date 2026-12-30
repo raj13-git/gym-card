@@ -1657,5 +1657,13 @@ if (
   )
 ) say('Some saved data could not be read. Restore your last backup in Settings.');
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A phone can keep the app paused for days, so look for a new version each time it comes back.
+  const worker = navigator.serviceWorker, updating = !!worker.controller;
+  worker.register('sw.js').then((registration) =>
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) registration.update().catch(() => {});
+    })
+  ).catch(() => {});
+  worker.addEventListener('controllerchange', () => $('ready').hidden = !updating);
+  $('reload').onclick = () => location.reload();
 }
