@@ -3,6 +3,8 @@
 // ===== Text, numbers and dates =====
 const $ = (i) => document.getElementById(i),
   esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt() + ';');
+// drops half an emoji, which a cut name or a bad file can hold and which breaks links
+const whole = (s) => Array.from(String(s ?? '')).filter((c) => !/^[\ud800-\udfff]$/.test(c)).join('');
 const num = (v) => {
   const n = parseFloat(String(v ?? '').replace(',', '.'));
   return isFinite(n) && n > 0 ? n : 0;
@@ -100,4 +102,5 @@ export {
   store,
   text,
   today,
+  whole,
 };

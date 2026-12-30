@@ -20,6 +20,7 @@ import {
   store,
   text,
   today,
+  whole,
 } from './helpers.js';
 import { NEWS } from './news.js';
 import {
@@ -255,7 +256,7 @@ function more(e, i) {
     RESTS.map((x) => `<option value="${x}"${rests[e.n] === x ? ' selected' : ''}>${restName(x)}</option>`)
       .join('')
   }</select></label></div><a class="x" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${
-    esc(encodeURIComponent('how to do ' + e.n + ' exercise'))
+    esc(encodeURIComponent('how to do ' + whole(e.n) + ' exercise'))
   }">Watch how on YouTube</a>${i ? `<button class="x" data-a="up" data-i="${i}">Move up</button>` : ''}${
     i < n - 1 ? `<button class="x" data-a="dn" data-i="${i}">Move down</button>` : ''
   }<button class="x" data-a="rx" data-i="${i}">Remove</button></details>`;
@@ -1672,7 +1673,9 @@ $('stable').onclick = () =>
 $('splans').onclick = () =>
   Object.keys(plans.s).length
     ? give(
-      new Blob([JSON.stringify({ app: 'gym-card', v: 1, plans })], { type: 'application/json' }),
+      new Blob([JSON.stringify({ app: 'gym-card', v: 1, kind: 'plan', plans })], {
+        type: 'application/json',
+      }),
       'raj-mode-plan.json',
     )
     : say('Your plan has no sessions yet.');
@@ -1785,7 +1788,7 @@ const okDate = (d) => {
     const [y, m, n] = d.split('-').map(Number), t = new Date(y, m - 1, n);
     return t.getMonth() === m - 1 && t.getDate() === n;
   },
-  str = (v, n) => String(v ?? '').slice(0, n),
+  str = (v, n) => whole(String(v ?? '').slice(0, n)),
   arr = (v) => Array.isArray(v) ? v : [],
   mm = (m) => str(m, 60).split(' ').filter((x) => x === 't' || MUS.includes(x)).join(' ');
 const CLEAN = {
@@ -1833,8 +1836,23 @@ $('bin').onchange = async (e) => {
     return say('That is not a Raj Mode backup file.');
   }
   try {
+    // a shared plan may only bring a plan; a file with someone's records needs a clear yes
+    if (d.kind === 'plan') d = { plans: d.plans };
+    const own = Object.keys(KEY).some((c) => load(c).length),
+      holds = [
+        ...Object.keys(KEY).map((c) => arr(d[c]).length),
+        ...[d.notes, d.rests].map((o) => Object.keys(o ?? {}).length),
+      ]
+        .some(Boolean);
+    if (
+      own && holds && !confirm(
+        'This is a full backup with ' + count(arr(d.workouts).length, 'workout') +
+          '. It is added to what is on this phone, and replaces entries that match. Only go on if it is your own backup.',
+      )
+    ) return say('Nothing was changed.');
     let n = 0, all = 0;
     for (const c in KEY) {
+      if (!arr(d[c]).length) continue;
       const m = new Map(load(c).map((x) => [x[KEY[c]], x]));
       arr(d[c]).map(CLEAN[c]).filter(Boolean).forEach((x) => {
         m.set(x[KEY[c]], x);

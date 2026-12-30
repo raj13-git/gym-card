@@ -147,9 +147,10 @@ export function monthSum(list, month) {
 // A table for Excel or Google Sheets, one row a set.
 export function csv(list) {
   const cell = (v) => {
-    let t = String(v);
-    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; // or a spreadsheet would run it as a formula
-    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    if (typeof v === 'number') return String(v);
+    // a spreadsheet may split at any of these marks, and would run a piece starting with = + - @ as a formula
+    const t = String(v).replace(/[\t\r\n;|]+/g, ' ').replace(/(^|,)(\s*)(?=[=+\-@])/g, "$1$2'");
+    return '"' + t.replace(/"/g, '""') + '"';
   };
   const rows = [['Date', 'Workout', 'Minutes', 'Exercise', 'Set', 'Weight kg', 'Reps', 'Seconds']];
   [...list].reverse().forEach((w) =>

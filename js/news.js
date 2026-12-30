@@ -1,5 +1,8 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['1.5.1', '30 Dec 2026', [
+    'Safer when you open a file from someone else.',
+  ]],
   ['1.5', '30 Dec 2026', [
     'More, under each exercise: warm-up sets, swap when a machine is taken, own rest time, move up or down.',
     'A card for your whole month.',
