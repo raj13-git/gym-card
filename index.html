@@ -103,6 +103,9 @@ let mt;const say=t=>{$('msg').textContent=t;$('msg').hidden=false;clearTimeout(m
 
 // exercise: its muscles, main one first. A trailing "t" means seconds, not reps.
 const EX={'Flat DB press':'chest triceps','Flat bench press':'chest triceps','Flat press':'chest triceps','DB chest push back':'chest triceps','Incline machine press':'chest shoulders','Incline barbell press':'chest shoulders','Pec fly':'chest','Low to high cable fly':'chest','DB shoulder press':'shoulders triceps','Smith shoulder press':'shoulders triceps','Machine shoulder press':'shoulders triceps','Smith machine push':'shoulders triceps','Cable lateral raise':'shoulders','DB lateral raise':'shoulders','Front DB raise':'shoulders','Front cable raise':'shoulders','Rear delt cable':'shoulders back','Reverse pec fly':'shoulders back','Single-arm cable face pull':'shoulders back','Single-arm machine face pull':'shoulders back','Single-arm cable pushdown':'triceps','Triceps DB':'triceps','Lat pulldown close grip':'back biceps','Smith machine row':'back biceps','Cable mid row':'back biceps','Single-arm DB row':'back biceps','Single-arm machine row':'back biceps','Smith shrug':'back','DB shrug':'back','DB biceps curl':'biceps forearms','Biceps cable curl':'biceps forearms','Smith squat':'quads glutes','Squat':'quads glutes','Goblet squat':'quads glutes','Leg extension':'quads','Standing calf raise':'calves','RDL':'hamstrings glutes','Barbell RDL':'hamstrings glutes','Leg press hamstring focus':'hamstrings glutes','Lying leg curl':'hamstrings','Glute machine':'glutes','Bench press':'chest triceps','Incline DB press':'chest shoulders','Overhead press':'shoulders triceps','Lateral raise':'shoulders','Triceps pushdown':'triceps','Overhead triceps extension':'triceps','Deadlift':'back hamstrings glutes','Barbell row':'back biceps','Lat pulldown':'back biceps','Pull-ups':'back biceps','Seated cable row':'back biceps','Face pull':'shoulders back','Barbell curl':'biceps forearms','Hammer curl':'biceps forearms','Back squat':'quads glutes','Leg press':'quads glutes','Romanian deadlift':'hamstrings glutes','Bulgarian split squat':'quads glutes','Walking lunges':'quads glutes','Leg curl':'hamstrings','Calf raise':'calves','Plank':'abs t','Cable crunch':'abs','Push-ups':'chest triceps','Pike push-ups':'shoulders triceps','Chair dips':'triceps','Table rows':'back biceps','Towel curls':'biceps','Single-leg RDL':'hamstrings glutes','Squats':'quads glutes'};
+// names come from people and files, so these maps must not inherit built-in keys such as "constructor"
+Object.setPrototypeOf(EX,null);
+const tidy=p=>{const s=Object.assign(Object.create(null),p.s);return{s,d:[0,1,2,3,4,5,6].map(i=>typeof p.d?.[i]==='string'&&p.d[i]in s?p.d[i]:'')}};
 // starter plans: sessions as exercise:sets, then the week from Sunday
 const STARTERS={
 'Push, pull, legs':[{'Push':'Bench press:3,Incline DB press:3,Overhead press:3,Lateral raise:3,Triceps pushdown:3','Pull':'Barbell row:3,Lat pulldown:3,Seated cable row:3,Face pull:3,Barbell curl:3','Legs':'Back squat:3,Romanian deadlift:3,Leg press:3,Leg curl:3,Calf raise:3'},['','Push','Pull','Legs','Push','Pull','Legs']],
@@ -110,9 +113,10 @@ const STARTERS={
 'Full body':[{'Full body A':'Back squat:3,Bench press:3,Seated cable row:3,Lateral raise:3,Plank:3','Full body B':'Romanian deadlift:3,Overhead press:3,Lat pulldown:3,Leg press:3,Barbell curl:3'},['','Full body A','','Full body B','','Full body A','']],
 'Home, no gym':[{'Home push':'Push-ups:4,Pike push-ups:3,Chair dips:3','Home pull':'Table rows:4,Towel curls:3,Plank:3','Home legs':'Bulgarian split squat:4,Single-leg RDL:3,Squats:3,Calf raise:4'},['','Home push','','Home pull','','Home legs','']],
 'My own plan, start empty':[{},['','','','','','','']]};
-const starter=k=>{const[a,d]=STARTERS[k];return{s:Object.fromEntries(Object.entries(a).map(([n,x])=>[n,x.split(',').map(y=>{const[e,c]=y.split(':');return[e,+c,EX[e]]})])),d:[...d]}};
+const starter=k=>{const[a,d]=STARTERS[k];return tidy({s:Object.fromEntries(Object.entries(a).map(([n,x])=>[n,x.split(',').map(y=>{const[e,c]=y.split(':');return[e,+c,EX[e]]})])),d})};
 let me=store.get('me',null),plans=store.get('plans',null);
 if(!plans?.s||typeof plans.s!=='object'||!Array.isArray(plans.d)||!Object.values(plans.s).every(v=>Array.isArray(v)&&v.every(Array.isArray)))plans=starter('Push, pull, legs');
+plans=tidy(plans);
 const savePlans=()=>store.set('plans',plans);
 const MUS=['chest','shoulders','triceps','biceps','forearms','back','abs','quads','hamstrings','glutes','calves'];
 let list=[],cur=null,photo=null;
@@ -332,7 +336,7 @@ $('bin').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.valu
   if(!all&&!d.plans)return say('There is nothing to restore in that file.');
   if(okDate(d.saved)&&d.saved<=today()&&d.saved>store.get('backup',''))store.set('backup',d.saved);
   if(!me){me={goal:['gain','lose','keep'].includes(d.me?.goal)?d.me.goal:'gain',gw:num(d.me?.gw)};store.set('me',me);$('who').value=str(d.who,22);store.set('who',$('who').value);
-   const S=d.plans?.s;if(S&&typeof S==='object'){plans={s:Object.fromEntries(Object.entries(S).slice(0,30).map(([k,v])=>[str(k,30),arr(v).slice(0,40).map(x=>[str(x?.[0],60),Math.min(20,Math.max(1,Math.round(num(x?.[1])))),mm(x?.[2])])])),d:DAYS.map((_,i)=>S[d.plans.d?.[i]]?str(d.plans.d[i],30):'')};savePlans()}
+   const S=d.plans?.s;if(S&&typeof S==='object'){plans=tidy({s:Object.fromEntries(Object.entries(S).slice(0,30).map(([k,v])=>[str(k,30),arr(v).slice(0,40).map(x=>[str(x?.[0],60),Math.min(20,Math.max(1,Math.round(num(x?.[1])))),mm(x?.[2])])])),d:arr(d.plans.d)});savePlans()}
    for(const k in aims)aims[k]=num(d.aims?.[k]);store.set('aims',aims);[['ftar','tar'],['fpt','pt'],['fburn','burn']].forEach(([i,k])=>$(i).value=aims[k]||'')}
   reload();redraft();due();location.hash='history';say('Restored '+n+(n===1?' workout.':' workouts.'))}catch{say('Could not restore it. This phone may be out of storage.')}};
 
