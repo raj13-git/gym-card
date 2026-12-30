@@ -45,6 +45,7 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 </style></head><body>
 <main>
 <section id="log"><div class="top"><h1>Log workout</h1><a class="link" href="#settings">Settings</a></div>
+<p class="note" id="upd" hidden>Gym card was updated. <a class="link" href="#settings">See what's new</a></p>
 <p class="note" id="due" hidden>It is time for a backup. If you lose this phone, your workouts go with it. <a class="link" href="#settings">Back up in Settings</a></p>
 <div class="row"><label>Session<select id="ses"></select></label><label>Date<input id="date" type="date"></label><label>Minutes<input id="mins" inputmode="numeric" placeholder="e.g. 70"></label></div>
 <button id="timer">Start timer</button>
@@ -87,6 +88,8 @@ input[type=range]{padding:0;accent-color:var(--hot)}
 <div id="more"><div class="sec"><h2>Your week</h2><div class="row" id="sdays"></div></div>
 <div class="sec"><h2>Your sessions</h2><p>To change the exercises, open a session in Log, add or remove what you like, then tap Keep these exercises.</p><div id="sses"></div><div class="row"><label>New session<input id="snew" maxlength="30" placeholder="e.g. Arms"></label><button id="sadd">Add session</button></div></div></div>
 <div class="sec"><h2>Backup</h2><p id="blast"></p><button id="bout" style="margin-bottom:10px">Save a backup file</button><label>Restore from a backup file<input type="file" id="bin" accept=".json,application/json"></label></div>
+<div class="sec" id="fb"><h2>Send feedback</h2><div class="row"><label>What is it about<select id="fbk"><option>Something is broken</option><option>An idea</option><option>Something else</option></select></label></div><label>Your message<textarea id="fbt" rows="4" maxlength="1500" placeholder="What did you tap, and what happened?"></textarea></label><p>Send it to the person who shared Gym card with you. It adds the app version and your phone type, and nothing from your workouts.</p><button id="fbs">Send feedback</button></div>
+<div class="sec" id="news"><h2>What's new</h2><div id="newl"></div></div>
 <div class="sec" id="wipe"><button class="x" id="sdel">Delete everything on this phone</button></div></section>
 </main>
 <div id="msg" role="status" hidden></div>
@@ -298,6 +301,15 @@ $('wsave').onclick=async()=>{const kg=num($('wkg').value),date=$('wday').value||
 $('wlist').onclick=async e=>{const id=e.target.dataset.id;if(!id)return;try{await db.doc('weights/'+id).delete();kgs=kgs.filter(w=>w.date!==id);drawWeight()}catch{say('Could not remove it. Try again.')}};
 let wide=0;const wro=new ResizeObserver(()=>{const w=$('wchart').clientWidth;if(w&&w!==wide&&view()==='weight'){wide=w;drawWeight()}});wro.observe($('weight'));
 
+// ---------- version: add the newest at the top on every release ----------
+const NEWS=[['1.1','30 Dec 2026',['Send feedback from Settings.','Version number and this list.']],['1.0','30 Dec 2026',['First version: workouts, story cards, food, body weight, backup.']]],VER=NEWS[0][0];
+$('newl').innerHTML=NEWS.map(([v,d,l])=>`<p>Version ${v}, ${d}<br>${l.map(esc).join('<br>')}</p>`).join('');
+const phone=()=>{const u=navigator.userAgent,m=u.match(/(?:CriOS|FxiOS|SamsungBrowser|Chrome|Firefox|Version)\/(\d+)/),b=/CriOS|Chrome/.test(u)&&!/Samsung/.test(u)?'Chrome':/SamsungBrowser/.test(u)?'Samsung Internet':/Firefox|FxiOS/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'browser';return(/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':'Computer')+', '+b+(m?' '+m[1]:'')+(home?', home screen app':', browser tab')};
+$('fbs').onclick=async()=>{const t=$('fbt').value.trim();if(!t)return say('Write a message first.');
+ const text='Gym card feedback\n'+$('fbk').value+': '+t+'\n\nVersion '+VER+', '+phone();
+ if(navigator.share){try{await navigator.share({text});$('fbt').value='';return say('Thank you.')}catch(e){if(e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(text);say('Copied. Paste it in a message to the person who shared Gym card with you.')}catch{$('fbt').value=text;$('fbt').select();say('Copy this text and send it in a message.')}};
+
 // ---------- settings, first use, backup ----------
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 $('splan').innerHTML=Object.keys(STARTERS).map(k=>`<option>${k}</option>`).join('');
@@ -307,7 +319,7 @@ const inApp=/Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent),ios=/iPhone|
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('instb').hidden=false});
 $('instb').onclick=async()=>{await ask?.prompt();$('instb').hidden=true};
 function drawSet(){
- $('sh').textContent=me?'Settings':'Set up Gym card';$('intro').hidden=!!me;$('sgo').hidden=!!me;$('sswap').hidden=$('more').hidden=$('wipe').hidden=$('bout').hidden=!me;about();
+ $('sh').textContent=me?'Settings':'Set up Gym card';$('intro').hidden=!!me;$('sgo').hidden=!!me;$('sswap').hidden=$('more').hidden=$('wipe').hidden=$('fb').hidden=$('news').hidden=$('bout').hidden=!me;if(me){store.set('ver',VER);$('upd').hidden=true}about();
  $('inst').hidden=home||!(inApp||ios);$('inst').textContent=inApp?'You are inside another app. Open this page in '+(ios?'Safari':'Chrome')+' first, or what you save here can get lost.':'Before you start: in Safari tap Share, then Add to Home Screen, and open Gym card from there. What you type in Safari does not move to the home screen app.';
  $('sname').value=$('who').value;$('sgoal').value=me?.goal||'gain';if(document.activeElement!==$('sgw'))$('sgw').value=me?.gw||'';
  const names=Object.keys(plans.s);
@@ -317,7 +329,7 @@ function drawSet(){
 const saveMe=()=>{if(me){me={goal:$('sgoal').value,gw:num($('sgw').value)};store.set('me',me)}};
 $('sname').oninput=()=>{$('who').value=$('sname').value;store.set('who',$('sname').value)};$('sgoal').onchange=saveMe;$('sgw').oninput=saveMe;
 const idle=()=>!sets(draft)&&!draft.id&&!draft.start,redraft=()=>{if(idle())draft=fresh();drawLog()};
-$('sgo').onclick=()=>{if(!canSave)return say('Nothing can be saved in this browser yet. See the note above.');me={};saveMe();plans=starter($('splan').value);savePlans();redraft();navigator.storage?.persist?.().catch(()=>{});Object.keys(plans.s).length?location.hash==='#log'?show():location.hash='log':drawSet()};
+$('sgo').onclick=()=>{if(!canSave)return say('Nothing can be saved in this browser yet. See the note above.');me={};store.set('ver',VER);saveMe();plans=starter($('splan').value);savePlans();redraft();navigator.storage?.persist?.().catch(()=>{});Object.keys(plans.s).length?location.hash==='#log'?show():location.hash='log':drawSet()};
 const twice=(b,t,f)=>{const o=b.textContent;b.onclick=()=>{if(b.textContent===t)return b.textContent=o,f();b.textContent=t;setTimeout(()=>b.textContent=o,3500)}};
 twice($('sswap'),'Tap again to replace your sessions',()=>{plans=starter($('splan').value);savePlans();redraft();drawSet();say('Plan switched. Your past workouts are still here.')});
 twice($('sdel'),'Tap again to delete everything',()=>{Object.keys(localStorage).filter(k=>k.startsWith('gc-')).forEach(k=>localStorage.removeItem(k));location.hash='';location.reload()});
@@ -335,7 +347,7 @@ $('bin').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.valu
  try{let n=0,all=0;for(const c in KEY){const m=new Map(load(c).map(x=>[x[KEY[c]],x]));arr(d[c]).map(CLEAN[c]).filter(Boolean).forEach(x=>{m.set(x[KEY[c]],x);all++;if(c==='workouts')n++});put(c,[...m.values()]);localStorage.removeItem('gc-damaged-'+c)}
   if(!all&&!d.plans)return say('There is nothing to restore in that file.');
   if(okDate(d.saved)&&d.saved<=today()&&d.saved>store.get('backup',''))store.set('backup',d.saved);
-  if(!me){me={goal:['gain','lose','keep'].includes(d.me?.goal)?d.me.goal:'gain',gw:num(d.me?.gw)};store.set('me',me);$('who').value=str(d.who,22);store.set('who',$('who').value);
+  if(!me){store.set('ver',VER);me={goal:['gain','lose','keep'].includes(d.me?.goal)?d.me.goal:'gain',gw:num(d.me?.gw)};store.set('me',me);$('who').value=str(d.who,22);store.set('who',$('who').value);
    const S=d.plans?.s;if(S&&typeof S==='object'){plans=tidy({s:Object.fromEntries(Object.entries(S).slice(0,30).map(([k,v])=>[str(k,30),arr(v).slice(0,40).map(x=>[str(x?.[0],60),Math.min(20,Math.max(1,Math.round(num(x?.[1])))),mm(x?.[2])])])),d:arr(d.plans.d)});savePlans()}
    for(const k in aims)aims[k]=num(d.aims?.[k]);store.set('aims',aims);[['ftar','tar'],['fpt','pt'],['fburn','burn']].forEach(([i,k])=>$(i).value=aims[k]||'')}
   reload();redraft();due();location.hash='history';say('Restored '+n+(n===1?' workout.':' workouts.'))}catch{say('Could not restore it. This phone may be out of storage.')}};
@@ -349,6 +361,7 @@ addEventListener('storage',()=>{reload();if(view()!=='log'&&view()!=='settings')
 let day=today();addEventListener('visibilitychange',()=>{if(document.hidden||day===today())return;day=today();$('wday').value='';redraft();show()});
 const canSave=(()=>{try{localStorage.setItem('gc-test','1');localStorage.removeItem('gc-test');return true}catch{return false}})();$('blocked').hidden=canSave;
 addEventListener('error',()=>say('Something went wrong. What you saved is still here. Close Gym card and open it again.'));
+$('upd').hidden=!me||store.get('ver','1.0')===VER;
 reload();drawLog();due();show();
 if(['workouts','food','weights'].some(c=>store.get('damaged-'+c,null)!==null||(()=>{try{return localStorage.getItem('gc-damaged-'+c)}catch{return null}})()))say('Some saved data could not be read. Restore your last backup in Settings.');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
