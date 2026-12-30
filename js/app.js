@@ -2005,10 +2005,11 @@ $('bin').onchange = async (e) => {
   try {
     // a shared plan may only bring a plan; a file with someone's records needs a clear yes
     if (d.kind === 'plan') d = { plans: d.plans };
-    const mine = Object.keys(KEY).some((c) => load(c).length),
+    const mine = Object.keys(KEY).some((c) => load(c).length) ||
+        [notes, rests, own.goals, own.rules].some((o) => Object.keys(o).length),
       holds = [
         ...Object.keys(KEY).map((c) => arr(d[c]).length),
-        ...[d.notes, d.rests].map((o) => Object.keys(o ?? {}).length),
+        ...[d.notes, d.rests, d.coach?.goals, d.coach?.rules].map((o) => Object.keys(o ?? {}).length),
       ]
         .some(Boolean);
     if (
@@ -2017,6 +2018,7 @@ $('bin').onchange = async (e) => {
           '. It is added to what is on this phone, and replaces entries that match. Only go on if it is your own backup.',
       )
     ) return say('Nothing was changed.');
+    if (!holds && !d.plans) return say('There is nothing to restore in that file.');
     let n = 0, all = 0;
     for (const c in KEY) {
       if (!arr(d[c]).length) continue;
@@ -2043,7 +2045,6 @@ $('bin').onchange = async (e) => {
       if (!me) Object.assign(own, { noGear: c.noGear, noPlates: c.noPlates });
       saveOwn();
     }
-    if (!all && !d.plans) return say('There is nothing to restore in that file.');
     if (okDate(d.saved) && d.saved <= today() && d.saved > store.get('backup', '')) {
       store.set('backup', d.saved);
     }
@@ -2074,6 +2075,7 @@ $('bin').onchange = async (e) => {
     if (!all) {
       drawSet();
       location.hash = '#' + (more ? 'settings' : 'log');
+      if (!filePlans) return say('Your settings are restored.');
       return say(more ? 'Plan added. In Settings, tap Use my saved plan.' : 'Your plan is ready.');
     }
     location.hash = 'history';

@@ -1,5 +1,8 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['1.6.1', '30 Dec 2026', [
+    'Raj Mode now also asks before a file changes your targets or rep settings.',
+  ]],
   ['1.6', '30 Dec 2026', [
     'Form check opens the live camera straight away, tells you where to stand, and says what to fix after each rep.',
     'It now covers 15 kinds of exercise, from squats and presses to push-ups and planks.',
