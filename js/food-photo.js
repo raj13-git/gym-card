@@ -1,6 +1,6 @@
 // Food photos: sends a photo to Google Gemini with the person's own key and shows what is on the plate.
 // Without a key nothing here is shown and nothing is sent.
-import { $, esc, fmt, newCanvas, num, say, store, whole } from './helpers.js';
+import { $, esc, fmt, newCanvas, num, say, store, timeLimit, whole } from './helpers.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
 // the best one first; the next is tried when one is busy, used up or gone
@@ -357,6 +357,7 @@ function drawKey() {
   $('snap').hidden = !on;
   $('aioff').hidden = on;
   $('aion').hidden = !on;
+  $('fais').textContent = on ? 'On' : 'Off';
 }
 async function saveKey() {
   const key = $('aikey').value.trim();
@@ -365,7 +366,7 @@ async function saveKey() {
   }
   $('aisave').disabled = true;
   try {
-    await call('models/' + MODELS[0], key, AbortSignal.timeout(20000));
+    await call('models/' + MODELS[0], key, timeLimit(20000));
   } catch (e) {
     // a busy or used-up service still means that the key is good
     if (!['limit', 'busy'].includes(e.kind)) {

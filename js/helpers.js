@@ -104,3 +104,10 @@ export {
   today,
   whole,
 };
+
+// Gives up on a request after this many milliseconds. Older iPhones have no AbortSignal.timeout.
+export function timeLimit(ms) {
+  const stopper = new AbortController();
+  setTimeout(() => stopper.abort(), ms);
+  return stopper.signal;
+}

@@ -24,7 +24,7 @@ main {
   padding: 20px 16px calc(110px + env(safe-area-inset-bottom));
 }
 h1 {
-  font-size: 34px;
+  font-size: 28px;
   line-height: 1.05;
   margin: 0 0 16px;
   font-weight: 600;
@@ -75,6 +75,27 @@ textarea {
   background: var(--pan);
   padding: 8px 12px;
   width: 100%;
+}
+/* the same height for every box: phones draw their own menus and dates taller or shorter */
+input,
+select {
+  height: 46px;
+}
+select,
+input[type=date] {
+  appearance: none;
+  -webkit-appearance: none;
+}
+select {
+  padding-right: 32px;
+  text-overflow: ellipsis;
+  background: var(--pan)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b9aaa8' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
 }
 button {
   cursor: pointer;
@@ -366,6 +387,7 @@ input[type=range] {
   font-size: 16px;
 }
 .check input {
+  height: 22px;
   width: 22px;
   min-height: 22px;
   margin: 0;
@@ -654,4 +676,174 @@ body.filming {
   margin: 0;
   text-align: center;
   color: var(--ink);
+}
+
+/* Folded parts: the name on the left, how things stand on the right */
+.fold {
+  border-top: 1px solid var(--line);
+}
+.fold > summary,
+.head {
+  color: var(--ink);
+  font-weight: 600;
+  padding: 13px 0;
+}
+.fold > summary::before {
+  display: none;
+}
+.fold > summary span,
+.head span {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.fold > summary::after,
+.head::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border: solid var(--dim);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.fold > summary::after {
+  margin-left: auto;
+}
+.fold > summary span,
+.head span {
+  flex: 1 0 auto;
+  max-width: 50%;
+}
+.fold[open] > summary::after,
+.head[aria-expanded=true]::after {
+  transform: rotate(45deg);
+}
+.fold > div {
+  padding-bottom: 18px;
+}
+.fold > div > :first-child {
+  margin-top: 0;
+}
+.fold button:not(.x,.head) + button:not(.x) {
+  margin-top: 10px;
+}
+.fold .row button + button {
+  margin-top: 0;
+}
+.fold h2 {
+  font-size: 16px;
+  margin-top: 16px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.head b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#blist .head {
+  border-top: 1px solid var(--line);
+}
+#blist .head b {
+  text-transform: capitalize;
+}
+#exs .ex {
+  padding: 0 0 12px;
+}
+#exs .shut {
+  padding: 0;
+}
+#exs p {
+  margin: 0 0 8px;
+}
+.fold.ex {
+  padding: 0;
+}
+.cap {
+  margin: 26px 0 6px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.setup .cap,
+.setup #fyou > summary,
+.setup #fplan > summary {
+  display: none;
+}
+.setup #fyou,
+.setup #fplan {
+  border: 0;
+}
+.setup #sgo {
+  margin-bottom: 26px;
+}
+
+/* One choice of a few */
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 12px 0 16px;
+  border-radius: 12px;
+  background: var(--pan);
+}
+.tabs button {
+  min-height: 40px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--dim);
+}
+.tabs button[aria-pressed=true] {
+  background: var(--line);
+  color: var(--ink);
+}
+
+#sum {
+  margin-bottom: 14px;
+}
+#sum p {
+  margin: 0;
+}
+#sum button {
+  width: auto;
+}
+.end {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+#food > .top h1 {
+  margin: 0;
+}
+#fdate {
+  width: auto;
+}
+#fbars .mb {
+  grid-template-columns: 70px 1fr auto;
+}
+#frec {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+#frec:empty {
+  display: none;
+}
+#frec button {
+  flex: none;
+}
+#flist {
+  margin-top: 14px;
+}
+#shot {
+  margin-top: 14px;
 }

@@ -1,6 +1,6 @@
 // Keeps the same workouts, food and settings on all of a person's devices.
 // The shared copy is one file in a private GitHub repository that belongs to them.
-import { $, say, store } from './helpers.js';
+import { $, say, store, timeLimit } from './helpers.js';
 
 const API = 'https://api.github.com/';
 const REPO = 'raj-mode-data';
@@ -87,7 +87,7 @@ async function call(path, key, options = {}) {
       method: options.body ? 'PUT' : 'GET',
       headers: { authorization: 'Bearer ' + key, accept: 'application/vnd.github+json' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(20000),
+      signal: timeLimit(20000),
       ...(options.body && { body: JSON.stringify(options.body) }),
     });
   } catch {
@@ -154,7 +154,7 @@ const upload = ({ key, repo }, sha, state, turn) =>
 
 // ===== One round of syncing =====
 // device: read() gives this device's data, tidy(data) lets only good entries in, write(state) saves and shows it
-let device, timer = 0, running = false, again = false, status = '';
+let device, timer = 0, running = false, again = false, status = '', broken = false;
 let behind = 0;
 
 const account = () => {
@@ -231,8 +231,10 @@ async function run() {
       }
     });
     status = result ?? WAITING.window;
+    broken = false;
   } catch (e) {
     status = MESSAGES[e.kind] ?? MESSAGES.busy;
+    broken = !['offline', 'limit', 'busy'].includes(e.kind); // these pass by themselves
   }
   running = false;
   drawSync();
@@ -256,6 +258,7 @@ function drawSync() {
   $('syoff').hidden = on;
   $('syon').hidden = !on;
   $('systat').textContent = status || 'Checking.';
+  $('fsyncs').textContent = !on ? 'Off' : broken ? 'Needs you' : 'On';
 }
 
 async function connect() {

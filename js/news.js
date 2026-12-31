@@ -1,5 +1,11 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['2.0', '31 Dec 2026', [
+    'A cleaner app. Every screen is much shorter, and extra tools are folded away until you need them.',
+    'Log shows one exercise at a time. Tap a name to open it.',
+    'Food shows your calories and protein first. History has three parts: Workouts, Progress and Muscles.',
+    'Settings is now a short menu.',
+  ]],
   ['1.9.1', '31 Dec 2026', [
     'Sync now checks that your storage is still private each time before it sends anything.',
   ]],

@@ -273,7 +273,9 @@ function nextSet(e, p) {
 }
 const prevOf = (e) => before({ ...draft, date: draft.date || today() }, e.n);
 const hint = (i) => {
-  const e = draft.items[i], b = $('sg' + i), t = nextSet(e, prevOf(e));
+  const e = draft.items[i], b = $('sg' + i);
+  if (!b) return; // this exercise is folded
+  const t = nextSet(e, prevOf(e));
   b.hidden = !t;
   if (t) {
     b.textContent = 'Set ' + (t.j + 1) + ', try ' + t.text +
@@ -299,7 +301,9 @@ function more(e, i) {
     openMore === e.n ? ' open' : ''
   }><summary>More</summary>${
     warm ? `<p>Warm up first: ${warm}</p>` : ''
-  }<div class="row"><label>Swap for<select data-w="${i}"><option value="">No change</option>${
+  }<label>Note<input class="memo" data-n="${i}" maxlength="120" placeholder="e.g. seat on 4" value="${
+    esc(notes[e.n] || '')
+  }"></label><div class="row"><label>Swap for<select data-w="${i}"><option value="">No change</option>${
     others.map((x) => `<option>${esc(x)}</option>`).join('')
   }</select></label><label>Rest after a set<select data-t="${i}"><option value="0">Usual</option>${
     RESTS.map((x) => `<option value="${x}"${rests[e.n] === x ? ' selected' : ''}>${restName(x)}</option>`)
@@ -373,7 +377,8 @@ const addExercise = (n, m) => {
     say(n + ' is already in this workout.');
     return false;
   }
-  draft.items.push({ n, m, sets: [1, 2, 3].map(() => ({ kg: '', r: '' })) });
+  openItem = { n, m, sets: [1, 2, 3].map(() => ({ kg: '', r: '' })) };
+  draft.items.push(openItem);
   drawLog();
   return true;
 };
@@ -390,6 +395,14 @@ $('tips').onclick = (e) => {
     say(d.add + ' added at the bottom.');
   }
 };
+// one exercise is open at a time: the one tapped last, or else the first one without sets
+let openItem = null;
+const openNow = () => {
+  if (openItem !== false && !draft.items.includes(openItem)) {
+    openItem = draft.items.find((e) => !done(e).length) ?? null;
+  }
+  return openItem;
+};
 function drawLog() {
   $('ses').innerHTML = [...new Set([...Object.keys(plans.s), 'Empty', draft.ses])].map((n) =>
     `<option>${esc(n)}</option>`
@@ -398,19 +411,24 @@ function drawLog() {
   $('keepp').hidden = !plans.s[draft.ses] || !!draft.id || !draft.items.length ||
     JSON.stringify(asPlan()) === JSON.stringify(plans.s[draft.ses].map(([n, c, m]) => [n, c, m || '']));
   $('keepp').textContent = 'Keep these exercises for ' + draft.ses;
+  if (!draft.items.length) $('fadding').open = true;
   $('date').value = draft.date || today();
   $('mins').value = draft.mins || '';
   $('timer').textContent = draft.start ? 'Stop timer' : 'Start timer';
   $('save').textContent = draft.id ? 'Save changes' : 'Save and make card';
+  const shownItem = openNow();
   $('exs').innerHTML = draft.items.map((e, i) => {
     const p = before({ ...draft, date: draft.date || today() }, e.n), ps = p ? done(p) : [];
-    return `<div class="ex"><div class="top"><h2>${esc(e.n)}</h2></div>${
-      p ? `<p>Last time ${esc(line(p))}${p.f ? '. It felt ' + FELT[p.f].toLowerCase() : ''}</p>` : ''
-    }${stuckText(e)}<input class="memo" data-n="${i}" maxlength="120" aria-label="Note for ${
+    const open = e === shownItem, sum = done(e).length, note = notes[e.n];
+    const head = `<button class="head" data-a="op" data-i="${i}" aria-expanded="${open}"><b>${
       esc(e.n)
-    }" placeholder="Note, e.g. seat on 4" value="${
-      esc(notes[e.n] || '')
-    }"><button class="x sg" id="sg${i}" data-a="us" data-i="${i}" hidden></button>${
+    }</b><span>${sum ? count(sum, 'set') + ' done' : count(e.sets.length, 'set')}</span></button>`;
+    if (!open) return `<div class="ex shut">${head}</div>`;
+    return `<div class="ex">${head}${
+      p ? `<p>Last time ${esc(line(p))}${p.f ? '. It felt ' + FELT[p.f].toLowerCase() : ''}</p>` : ''
+    }${note ? `<p>Note: ${esc(note)}</p>` : ''}${
+      stuckText(e)
+    }<button class="x sg" id="sg${i}" data-a="us" data-i="${i}" hidden></button>${
       e.sets.map((s, j) => {
         const q = ps[j] || ps[ps.length - 1];
         return `<div class="set"><span>${
@@ -491,16 +509,23 @@ $('exs').addEventListener('change', (e) => {
       e.target.value = '';
       return say('You already logged sets of ' + it.n + '. Add the new exercise at the bottom instead.');
     }
-    draft.items[d.w] = { n, m: EX[n], sets: it.sets.map(() => ({ kg: '', r: '' })) };
+    openItem = draft.items[d.w] = { n, m: EX[n], sets: it.sets.map(() => ({ kg: '', r: '' })) };
     openMore = '';
     drawLog();
     say('Swapped for ' + n + ', only in this workout.');
   }
 });
 $('exs').addEventListener('click', (e) => {
-  const d = e.target.dataset;
+  const d = (e.target.closest('.head') ?? e.target).dataset;
   if (!d.a) return;
   const it = draft.items[d.i];
+  if (d.a === 'op') {
+    openItem = openItem === it ? false : it;
+    drawLog();
+    const top = $('exs').children[d.i].getBoundingClientRect().top;
+    if (top < 0) scrollBy(0, top - 12);
+    return;
+  }
   if (d.a === 'hw') {
     openExercise(it.n, own.noGear);
     return location.hash = 'library';
@@ -558,6 +583,7 @@ $('ses').onchange = () => {
     return;
   }
   draft = { ...plan($('ses').value), date: draft.date, mins: draft.mins, start: draft.start };
+  $('fadding').open = false;
   drawLog();
 };
 $('date').onchange = () => {
@@ -695,17 +721,22 @@ $('addx').onclick = () => {
 };
 $('save').onclick = async () => {
   if (!sets(draft)) return say('Enter reps for at least one set.');
+  const wrong = (e, text) => {
+    openItem = e;
+    drawLog();
+    say(text);
+  };
   for (const e of draft.items) {
     for (const [j, x] of e.sets.entries()) {
       const kg = String(x.kg ?? '').trim(),
         rp = String(x.r ?? '').trim(),
         ok = (t) => /^\d+([.,]\d+)?$/.test(t),
         at = e.n + ', set ' + (j + 1) + ': ';
-      if (kg && (!ok(kg) || num(kg) > 700)) return say(at + 'check the weight.');
+      if (kg && (!ok(kg) || num(kg) > 700)) return wrong(e, at + 'check the weight.');
       if (rp && (!ok(rp) || num(rp) > 1000)) {
-        return say(at + 'check the ' + (timed(e) ? 'seconds.' : 'reps.'));
+        return wrong(e, at + 'check the ' + (timed(e) ? 'seconds.' : 'reps.'));
       }
-      if (num(kg) && !num(rp) && rp !== '0') return say(at + 'add the reps, or remove the set.');
+      if (num(kg) && !num(rp) && rp !== '0') return wrong(e, at + 'add the reps, or remove the set.');
     }
   }
   if (draft.date > today()) return say('That date is in the future.');
@@ -1062,7 +1093,7 @@ const opt = { mode: 'card', size: 78, pos: 35 }, blobs = {};
 let run = 0;
 async function paint() {
   const id = ++run, tab = view();
-  if (tab !== 'card' && tab !== 'food') return;
+  if (tab !== 'card' && !(tab === 'food' && $('fcard').open)) return;
   const w = cur || list[0],
     img = tab === 'card' ? 'shot' : 'fshot',
     whole = month && list.some((x) => x.date.startsWith(month)),
@@ -1078,6 +1109,7 @@ async function paint() {
   blobs[img] = { b, u: URL.createObjectURL(b) };
   $(img).src = blobs[img].u;
 }
+$('fcard').ontoggle = () => paint();
 let pt;
 const soon = () => {
   clearTimeout(pt);
@@ -1085,7 +1117,7 @@ const soon = () => {
 };
 document.querySelectorAll('.opts').forEach((o, i) => {
   o.innerHTML =
-    `<label>Your photo, optional<input type="file" accept="image/*" id="ph${i}"></label><div class="row" hidden><label>Card size<input type="range" min="45" max="96" value="78" id="sz${i}"></label><label>Up or down<input type="range" min="0" max="100" value="35" id="ps${i}"></label><button id="md${i}">Card without photo</button></div><button class="go" id="dl${i}">Share or save picture</button><p>Your photo stays on your phone until you share the picture yourself.</p>`;
+    `<button class="go" id="dl${i}">Share or save picture</button><details class="fold"><summary>Put it on your own photo</summary><div><label>Your photo<input type="file" accept="image/*" id="ph${i}"></label><div class="row" hidden><label>Card size<input type="range" min="45" max="96" value="78" id="sz${i}"></label><label>Up or down<input type="range" min="0" max="100" value="35" id="ps${i}"></label><button id="md${i}">Card without photo</button></div><p>Your photo stays on your phone until you share the picture yourself.</p></div></details>`;
   $('ph' + i).onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -1136,7 +1168,7 @@ $('who').oninput = () => {
   soon();
 };
 $('ttl').oninput = soon;
-let shown = 30, only = ''; // only: the session picked in History
+let shown = 10, only = ''; // only: the session picked in History
 function picks() {
   const a = cur && !list.some((w) => w.id === cur.id) ? [cur, ...list] : list;
   $('pick').innerHTML =
@@ -1158,15 +1190,15 @@ function picks() {
   const wanted = only ? list.filter((w) => w.ses === only) : list;
   $('hist').innerHTML =
     wanted.slice(0, shown).map((w) =>
-      `<div class="ex"><div class="top"><h2>${esc(nice(w.date))}, ${esc(w.ses)}</h2><span>${
+      `<details class="fold ex"><summary>${esc(nice(w.date))}, ${esc(w.ses)}<span>${
         fmt(vol(w))
-      } kg</span></div><p>${
+      } kg</span></summary><div><p>${
         w.items.map((e) => esc(e.n) + ' ' + esc(line(e))).join('<br>')
       }</p><button class="x" data-h="card" data-id="${
         esc(w.id)
       }">Card</button><button class="x" data-h="edit" data-id="${
         esc(w.id)
-      }">Edit</button><button class="x" data-h="del" data-id="${esc(w.id)}">Delete</button></div>`
+      }">Edit</button><button class="x" data-h="del" data-id="${esc(w.id)}">Delete</button></div></details>`
     ).join('') || '<p>No workouts yet. Your first one shows up here after you save it.</p>';
   if (wanted.length > shown) $('hist').innerHTML += '<button data-h="more">Show older workouts</button>';
   if (view() === 'history') drawProg();
@@ -1180,7 +1212,7 @@ $('pick').onchange = () => {
 };
 $('hfil').onchange = () => {
   only = $('hfil').value;
-  shown = 30;
+  shown = 10;
   picks();
 };
 $('hmonth').onclick = () => {
@@ -1193,7 +1225,7 @@ $('hmonth').onclick = () => {
 $('hist').onclick = async (e) => {
   const b = e.target;
   if (b.dataset.h === 'more') {
-    shown += 30;
+    shown += 20;
     return picks();
   }
   const w = list.find((x) => x.id === b.dataset.id);
@@ -1305,11 +1337,23 @@ const ftot = () => {
     burn: live()?.burn || aims.burn,
   };
 };
+// calories and protein so far, against the targets
+function drawBars() {
+  const t = ftot();
+  $('fbars').innerHTML = [['Calories', t.k, t.tar, ''], ['Protein', t.p, t.pt, ' g']].map((
+    [name, n, goal, unit],
+  ) =>
+    `<div class="mb"><span>${name}</span><i><b style="width:${
+      goal ? Math.min(100, n / goal * 100) : 0
+    }%"></b></i><span>${fmt(n)}${goal ? ' of ' + fmt(goal) : ''}${unit}</span></div>`
+  ).join('');
+}
 function drawFood() {
+  drawBars();
   if (document.activeElement !== $('fburn')) $('fburn').value = live()?.burn || aims.burn || '';
   $('bnote').textContent = live()
     ? 'Burned is from your watch, so far today. It clears tomorrow.'
-    : 'All three are optional. If your watch shows calories burned, paste them above.';
+    : 'All three are optional. If your watch shows calories burned, paste them in Numbers from your watch.';
   $('fdate').value = fday;
   const seen = new Map();
   [...items].reverse().forEach((i) => {
@@ -1324,7 +1368,9 @@ function drawFood() {
     }">Remove</button></div>`
   ).join('');
   const all = ftot();
-  $('fsum').textContent = all.k ? 'This day: ' + holds(all) + '.' : '';
+  $('fsum').textContent = all.c + all.f + all.b
+    ? 'Carbs ' + fmt(all.c) + ' g, fat ' + fmt(all.f) + ' g, fibre ' + fmt(all.b) + ' g.'
+    : '';
   const from = parseDay(fday);
   from.setDate(from.getDate() - 6);
   const week = items.filter((i) => i.date >= iso(from) && i.date <= fday),
@@ -1368,6 +1414,7 @@ $('fcopy').onclick = () => {
       aims[k] = n;
       store.set('aims', aims);
     }
+    drawBars();
     soon();
   };
 });
@@ -1522,7 +1569,7 @@ function drawMuscles() {
   );
   $('mw').innerHTML = !list.length
     ? ''
-    : '<h2>Sets this week</h2>' + names.map((m) =>
+    : '<p>Sets this week</p>' + names.map((m) =>
       `<div class="mb"><span>${cap(m)}</span><i><b style="width:${part(m)}%"></b></i><span>${ms[m] || 0}${
         own.goals[m] ? ' of ' + own.goals[m] : ''
       }</span></div>`
@@ -1531,7 +1578,19 @@ function drawMuscles() {
         none.length ? 'Nothing yet for ' + none.join(', ') + '. ' : ''
       }Counts the main muscle of each exercise.</p>`;
 }
+let tab = 'hw'; // the part of History on screen
+$('htabs').onclick = (e) => {
+  if (!e.target.dataset.tab) return;
+  tab = e.target.dataset.tab;
+  drawProg();
+};
 function drawProg() {
+  if (!list.length) tab = 'hw';
+  $('htabs').hidden = !list.length;
+  for (const b of $('htabs').children) {
+    b.setAttribute('aria-pressed', b.dataset.tab === tab);
+    $(b.dataset.tab).hidden = b.dataset.tab !== tab;
+  }
   drawTotals();
   drawMuscles();
   const c = {};
@@ -1651,6 +1710,8 @@ function drawWeight() {
   $('wtrend').textContent = (n ? 'Last weighed ' + nice(a[n - 1].date) + '. ' : '') + t +
     (me?.gw ? ' Goal ' + k1(me.gw) + ' kg.' : '');
   chart($('wchart'), a.map((w) => ({ date: w.date, v: w.kg })), me?.gw);
+  $('fweigh').hidden = !n;
+  $('wnum').textContent = n;
   $('wlist').innerHTML = a.reverse().slice(0, 30).map((w) =>
     `<div class="ex top"><span>${esc(nice(w.date))}, ${k1(w.kg)} kg</span><button class="x" data-id="${
       esc(w.date)
@@ -1776,6 +1837,7 @@ const ticks = (all, not, unit = '') =>
 const unticked = (box) => [...$(box).querySelectorAll('input:not(:checked)')].map((x) => x.value);
 $('sgear').onchange = () => {
   own.noGear = unticked('sgear');
+  $('fgyms').textContent = own.noGear.length ? own.noGear.length + ' left out' : 'Everything';
   saveOwn();
   drawLog();
 };
@@ -1789,12 +1851,15 @@ function drawSet() {
   $('intro').hidden = !!me;
   $('sgo').hidden = !!me;
   $('sswap').hidden =
-    $('more').hidden =
-    $('wipe').hidden =
-    $('fb').hidden =
-    $('news').hidden =
+    $('week').hidden =
     $('bout').hidden =
+    $('stable').hidden =
       !me;
+  for (const part of ['fses', 'fgym', 'fai', 'fwipe', 'fnews', 'ffb']) $(part).hidden = !me;
+  // setting up shows the first two parts as one plain form
+  const setup = $('settings').classList;
+  if (!me || setup.contains('setup')) $('fyou').open = $('fplan').open = !me;
+  setup.toggle('setup', !me);
   if (me) {
     store.set('ver', VER);
     $('upd').hidden = true;
@@ -1827,12 +1892,30 @@ function drawSet() {
     ).join('') || '<p>No sessions yet. Add one below.</p>';
   $('sgear').innerHTML = ticks(GEAR, own.noGear);
   $('splates').innerHTML = ticks(PLATES, own.noPlates);
+  $('fyous').textContent = $('who').value;
+  $('fplans').textContent = count(plans.d.filter(Boolean).length, 'day') + ' a week';
+  $('fsess').textContent = names.length;
+  $('fgyms').textContent = own.noGear.length ? own.noGear.length + ' left out' : 'Everything';
+  $('fnewss').textContent = VER;
   const b = store.get('backup', 0);
+  $('fbacks').textContent = me && b ? nice(b) : '';
   $('blast').textContent = me
     ? (b ? 'Last backup: ' + nice(b) + '. ' : 'No backup yet. ') +
       'Save one every few weeks, in Files, Drive or a message to yourself.'
     : 'Moving from another phone? Pick your backup file here.';
 }
+// Settings is a menu: opening one part closes the others
+const menu = [...$('settings').querySelectorAll(':scope > .fold')];
+menu.forEach((part) =>
+  part.addEventListener('toggle', () => {
+    if (!me || !part.open) return;
+    menu.forEach((other) => other !== part && (other.open = false));
+    if (part.getBoundingClientRect().top < 0) part.scrollIntoView();
+  })
+);
+document.querySelectorAll('[data-open]').forEach((link) =>
+  link.onclick = () => $(link.dataset.open).open = true
+);
 const saveMe = () => {
   if (me) {
     me = { goal: $('sgoal').value, gw: num($('sgw').value) };
@@ -1840,7 +1923,7 @@ const saveMe = () => {
   }
 };
 $('sname').oninput = () => {
-  $('who').value = $('sname').value;
+  $('who').value = $('fyous').textContent = $('sname').value;
   store.set('who', $('sname').value);
 };
 $('sgoal').onchange = saveMe;
@@ -1910,6 +1993,7 @@ $('sdays').onchange = (e) => {
   plans.d[e.target.dataset.d] = e.target.value;
   savePlans();
   redraft();
+  drawSet();
 };
 $('sses').onclick = (e) => {
   const n = e.target.dataset.s;
@@ -2071,7 +2155,7 @@ $('bin').onchange = async (e) => {
     let more = '';
     if (me && filePlans && JSON.stringify(filePlans) !== JSON.stringify(plans)) {
       store.set('plans-old', filePlans);
-      more = ' To use its plan too, open Settings and tap Use my saved plan.';
+      more = ' To use its plan too, open Settings, Workout plan, and tap Use my saved plan.';
     }
     if (!me) {
       store.set('ver', VER);
@@ -2095,7 +2179,11 @@ $('bin').onchange = async (e) => {
       drawSet();
       location.hash = '#' + (more ? 'settings' : 'log');
       if (!filePlans) return say('Your settings are restored.');
-      return say(more ? 'Plan added. In Settings, tap Use my saved plan.' : 'Your plan is ready.');
+      return say(
+        more
+          ? 'Plan added. In Settings, open Workout plan and tap Use my saved plan.'
+          : 'Your plan is ready.',
+      );
     }
     location.hash = 'history';
     say('Restored ' + n + (n === 1 ? ' workout.' : ' workouts.') + more);

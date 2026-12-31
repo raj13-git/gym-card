@@ -38,6 +38,11 @@ export function startLibrary(actions) {
   // no signal and not seen before: show the steps without broken pictures
   $('blist').addEventListener('error', (event) => event.target.closest('.pics')?.remove(), true);
   $('blist').addEventListener('click', (event) => {
+    const muscle = event.target.closest('[data-muscle]')?.dataset.muscle;
+    if (muscle) {
+      $('bmus').value = muscle;
+      return drawLibrary(actions.missing());
+    }
     const { b, form } = event.target.dataset;
     if (b === 'add') actions.add(event.target.closest('details').dataset.name);
     if (b === 'live') actions.live(form);
@@ -49,6 +54,17 @@ export function drawLibrary(missing) {
   const names = Object.keys(EX).filter((name) =>
     (!muscle || main(name) === muscle) && name.toLowerCase().includes(find) && !missing.includes(gearOf(name))
   );
+  if (!muscle && !find) {
+    // start from the muscles, a list of every exercise is too long to look through
+    $('bnum').textContent = 'Pick a muscle, or search.';
+    $('blist').innerHTML = MUS.map((m) => [m, names.filter((name) => main(name) === m).length]).filter((
+      [, n],
+    ) => n)
+      .map(([m, n]) => `<button class="head" data-muscle="${m}"><b>${m}</b><span>${n}</span></button>`).join(
+        '',
+      );
+    return;
+  }
   $('bnum').textContent = names.length
     ? count(names.length, 'exercise') + '.'
     : 'Nothing found. Try another word.';

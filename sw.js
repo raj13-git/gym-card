@@ -2,7 +2,7 @@
 // A new version is fetched behind the scenes and shows on the next open,
 // or when the person taps Update now.
 // On every release, raise the number in CACHE. Keep the "gym-card-" start: it is how old copies are found.
-const CACHE = 'gym-card-v12';
+const CACHE = 'gym-card-v13';
 const FILES = [
   './',
   'manifest.webmanifest',
