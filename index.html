@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <title>Raj Mode</title>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self' https://generativelanguage.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-    <meta name="description" content="Log gym sessions, food and body weight, and turn them into story cards. Works offline. Your data stays on your phone.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="description" content="Log gym sessions, food and body weight, and turn them into story cards. Works offline. Your data stays with you.">
     <meta name="theme-color" content="#171314">
     <meta name="apple-mobile-web-app-title" content="Raj Mode">
     <link rel="manifest" href="manifest.webmanifest">
@@ -311,7 +311,7 @@
 
       <section id="settings" hidden>
         <h1 id="sh">Settings</h1>
-        <p id="intro">Log your gym sessions and turn them into story cards. There is no account. What you enter is kept only on this phone, unless you turn on food photos.</p>
+        <p id="intro">Log your gym sessions and turn them into story cards. There is no account. What you enter is kept only on this phone, unless you turn on food photos or sync.</p>
         <p class="note" id="blocked" hidden>
           This browser is not letting Raj Mode save anything. Leave private browsing, or allow site data for this page, then reopen it.
         </p>
@@ -404,6 +404,29 @@
               <p>Food photos are on.</p>
               <button id="airemove">Remove my key</button>
             </div>
+          </div>
+        </div>
+        <div class="sec">
+          <h2>Sync my devices</h2>
+          <p>Log on your phone and see it on your computer, and the other way round. Workouts, food, weight, sizes, plan and targets are shared. A workout you have not saved yet stays where you started it.</p>
+          <div id="syoff">
+            <p>They are kept in a private GitHub repository that only you can open. You need a free GitHub account.</p>
+            <ol>
+              <li>Create a <a target="_blank" rel="noopener noreferrer" href="https://github.com/new?name=raj-mode-data&amp;visibility=private">private repository called raj-mode-data</a>.</li>
+              <li><a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Raj+Mode+sync&amp;contents=write">Make a key</a>. Choose Only select repositories, then raj-mode-data. Contents must say Read and write.</li>
+              <li>Paste the same key here on each device. Start with the one that has your plan.</li>
+            </ol>
+            <label>
+              Your GitHub key
+              <input id="sykey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300">
+            </label>
+            <button id="sysave" style="margin-top:10px">Turn on sync</button>
+            <p>The key stays on this device and is not in your backups. Do not share it.</p>
+          </div>
+          <div id="syon" hidden>
+            <p id="systat"></p>
+            <button id="synow" style="margin-bottom:10px">Sync now</button>
+            <button id="systop">Stop syncing on this device</button>
           </div>
         </div>
         <div class="sec">

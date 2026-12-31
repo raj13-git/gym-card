@@ -26,6 +26,7 @@ import {
 import { closePhoto, PARTS, partsText, startFoodPhoto } from './food-photo.js';
 import { drawLibrary, openExercise, startLibrary } from './library.js';
 import { NEWS } from './news.js';
+import { startSync, syncOn, syncSoon } from './sync.js';
 import {
   calendar,
   csv,
@@ -156,7 +157,11 @@ const load = (c) => {
     return [];
   }
 };
-const put = (c, a) => localStorage.setItem('gc-' + c, JSON.stringify(a)); // throws when the phone is out of space
+// throws when the phone is out of space
+const put = (c, a) => {
+  localStorage.setItem('gc-' + c, JSON.stringify(a));
+  syncSoon();
+};
 const db = {
   doc(p) {
     const [c, id] = p.split('/'), rest = () => load(c).filter((d) => d[KEY[c]] !== id);
@@ -1932,7 +1937,7 @@ $('sadd').onclick = () => {
 };
 const due = () => {
   const b = store.get('backup', '');
-  $('due').hidden = list.filter((w) => w.date > b).length < 12;
+  $('due').hidden = syncOn() || list.filter((w) => w.date > b).length < 12;
 };
 $('bout').onclick = async () => {
   const d = {
@@ -2175,6 +2180,84 @@ function reload() {
   if (cur) cur = list.find((w) => w.id === cur.id) || null;
   picks();
 }
+// ===== Sync =====
+const readAll = () => {
+  // load moves an unreadable list aside, so look for the list only after loading it
+  const lists = Object.keys(KEY).map((c) => [c, load(c)]).filter(([c]) =>
+    localStorage.getItem('gc-' + c) !== null
+  );
+  return tidyAll({
+    ...Object.fromEntries(lists),
+    me,
+    plans,
+    aims,
+    notes,
+    rests,
+    coach: own,
+    who: $('who').value,
+  });
+};
+// the shared copy goes through the same checks as a backup file
+const tidyAll = (d) => ({
+  ...Object.fromEntries(
+    Object.keys(KEY).filter((c) => Array.isArray(d[c])).map((c) => [c, d[c].map(CLEAN[c]).filter(Boolean)]),
+  ),
+  ...(d.me &&
+    { me: { goal: ['gain', 'lose', 'keep'].includes(d.me.goal) ? d.me.goal : 'gain', gw: num(d.me.gw) } }),
+  ...(plansFrom(d) && { plans: plansFrom(d) }),
+  ...(d.aims && { aims: { tar: num(d.aims.tar), pt: num(d.aims.pt), burn: num(d.aims.burn) } }),
+  notes: clean(d.notes),
+  rests: cleanRests(d.rests),
+  ...(d.coach && { coach: cleanCoach(d.coach) }),
+  ...(str(d.who, 22) && { who: str(d.who, 22) }),
+});
+const refill = (target, from) => {
+  for (const k in target) delete target[k];
+  Object.assign(target, from);
+};
+const writeAll = (d) => {
+  try {
+    for (const c in KEY) {
+      localStorage.setItem('gc-' + c, JSON.stringify(d[c]));
+      localStorage.removeItem('gc-damaged-' + c);
+    }
+  } catch {
+    return false;
+  }
+  if (d.me) {
+    if (!me) store.set('ver', VER);
+    store.set('me', me = d.me);
+  }
+  if (d.plans && JSON.stringify(d.plans) !== JSON.stringify(plans)) {
+    if (Object.keys(plans.s).length) store.set('plans-old', plans);
+    plans = d.plans;
+    savePlans();
+  }
+  refill(notes, d.notes);
+  store.set('notes', notes);
+  refill(rests, d.rests);
+  store.set('rests', rests);
+  if (d.coach) {
+    Object.assign(own, d.coach);
+    saveOwn();
+  }
+  if (d.aims) {
+    Object.assign(aims, d.aims);
+    store.set('aims', aims);
+    [['ftar', 'tar'], ['fpt', 'pt'], ['fburn', 'burn']].forEach(([i, k]) => $(i).value = aims[k] || '');
+  }
+  if (d.who) {
+    $('who').value = d.who;
+    store.set('who', d.who);
+  }
+  const y = scrollY;
+  reload();
+  redraft();
+  due();
+  if (!['form', 'library'].includes(view())) show();
+  scrollTo(0, y);
+  return true;
+};
 addEventListener('storage', () => {
   reload();
   if (view() !== 'log' && view() !== 'settings') show();
@@ -2209,6 +2292,7 @@ reload();
 drawLog();
 due();
 show();
+startSync({ read: readAll, tidy: tidyAll, write: writeAll });
 if (
   Object.keys(KEY).some((c) =>
     store.get('damaged-' + c, null) !== null || (() => {
