@@ -1,5 +1,8 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['1.9.1', '31 Dec 2026', [
+    'Sync now checks that your storage is still private each time before it sends anything.',
+  ]],
   ['1.9', '31 Dec 2026', [
     'Sync: log on your phone and see it on your computer, and the other way round. Turn it on in Settings.',
   ]],

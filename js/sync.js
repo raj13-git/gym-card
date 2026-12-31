@@ -13,6 +13,7 @@ const MESSAGES = {
   offline: 'No internet. Your changes are safe here and sync when you are back online.',
   key: 'GitHub no longer accepts the key. Stop syncing, then add a new key.',
   access: 'The key cannot change ' + REPO + '. Make a new key with Contents set to Read and write.',
+  public: 'Your ' + REPO + ' repository is public, so nothing was sent. Make it private again on GitHub.',
   limit: 'GitHub asked to slow down. Sync will try again soon.',
   busy: 'GitHub is not answering properly. Sync will try again soon.',
   unread: 'The shared copy could not be read. Nothing was changed on this device.',
@@ -189,6 +190,12 @@ async function round() {
   }
   remember(turn, theirs);
   if (data && same(merged, merge(theirs, theirs, theirs))) return finished();
+  // the repository can be made public at any time, so look again before anything is sent
+  const { private: hidden } = await call('repos/' + who.repo, who.key).catch((e) => {
+    throw e.kind === 'missing' ? problem('access') : e;
+  });
+  if (hidden !== true) throw problem('public');
+  if (account()?.key !== who.key) return '';
   await upload(who, sha, merged, turn + 1);
   if (account()?.key !== who.key) return '';
   remember(turn + 1, merged);
@@ -253,8 +260,12 @@ function drawSync() {
 
 async function connect() {
   const key = $('sykey').value.trim();
-  if (!/^(github_pat_|ghp_)\w{20,255}$/.test(key)) {
-    return say('That does not look like a GitHub key. It starts with github_pat_.');
+  if (!/^github_pat_\w{20,255}$/.test(key)) {
+    return say(
+      key.startsWith('ghp_')
+        ? 'That key opens all your repositories. Use the link above to make one for ' + REPO + ' only.'
+        : 'That does not look like a GitHub key. It starts with github_pat_.',
+    );
   }
   $('sysave').disabled = true;
   try {
