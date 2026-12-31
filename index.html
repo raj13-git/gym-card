@@ -414,7 +414,7 @@
             <p>They are kept in a private GitHub repository that only you can open. You need a free GitHub account.</p>
             <ol>
               <li>Create a <a target="_blank" rel="noopener noreferrer" href="https://github.com/new?name=raj-mode-data&amp;visibility=private">private repository called raj-mode-data</a>.</li>
-              <li><a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Raj+Mode+sync&amp;contents=write">Make a key</a>. Choose Only select repositories, then raj-mode-data. Contents must say Read and write.</li>
+              <li><a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Raj+Mode+sync&amp;expires_in=366&amp;contents=write">Make a key</a>. Choose Only select repositories, then raj-mode-data. Contents must say Read and write. The link sets the key to last a year; GitHub shows the end date.</li>
               <li>Paste the same key here on each device. Start with the one that has your plan.</li>
             </ol>
             <label>
@@ -422,7 +422,7 @@
               <input id="sykey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300">
             </label>
             <button id="sysave" style="margin-top:10px">Turn on sync</button>
-            <p>The key stays on this device and is not in your backups. Do not share it.</p>
+            <p>The key stays on this device and is not in your backups. Do not share it. When it ends, sync stops but nothing is lost: stop syncing, make a new key and paste it here.</p>
           </div>
           <div id="syon" hidden>
             <p id="systat"></p>

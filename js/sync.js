@@ -1,6 +1,6 @@
 // Keeps the same workouts, food and settings on all of a person's devices.
 // The shared copy is one file in a private GitHub repository that belongs to them.
-import { $, say, store, timeLimit } from './helpers.js';
+import { $, count, say, store, timeLimit } from './helpers.js';
 
 const API = 'https://api.github.com/';
 const REPO = 'raj-mode-data';
@@ -167,8 +167,9 @@ const typing = () =>
   /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') && !document.hidden;
 
 // only a round that went all the way through may say that everything is in sync
-const finished = () =>
-  'In sync. Last checked at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
+const finished = (state) =>
+  'In sync. ' + count(state.workouts.length, 'workout') + ' here and in the shared copy. Last checked at ' +
+  new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
   '.';
 
 async function round() {
@@ -189,7 +190,7 @@ async function round() {
     if (!device.write(merged)) throw problem('full');
   }
   remember(turn, theirs);
-  if (data && same(merged, merge(theirs, theirs, theirs))) return finished();
+  if (data && same(merged, merge(theirs, theirs, theirs))) return finished(merged);
   // the repository can be made public at any time, so look again before anything is sent
   const { private: hidden } = await call('repos/' + who.repo, who.key).catch((e) => {
     throw e.kind === 'missing' ? problem('access') : e;
@@ -199,7 +200,7 @@ async function round() {
   await upload(who, sha, merged, turn + 1);
   if (account()?.key !== who.key) return '';
   remember(turn + 1, merged);
-  return finished();
+  return finished(merged);
 }
 
 function remember(turn, state) {

@@ -2380,6 +2380,8 @@ reload();
 drawLog();
 due();
 show();
+// Ask the browser not to clear the saved data by itself when the device runs low on space.
+if (me) navigator.storage?.persist?.().catch(() => {});
 startSync({ read: readAll, tidy: tidyAll, write: writeAll });
 if (
   Object.keys(KEY).some((c) =>
