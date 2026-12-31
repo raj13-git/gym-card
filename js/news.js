@@ -1,5 +1,12 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['2.1', '31 Dec 2026', [
+    'Log now warns you when sync has stopped, for example because your key ended.',
+    'Food: change an entry with Edit. Pick a food you eat often and log half, normal or double.',
+    'Undo after you remove a food, a weigh-in or a measurement.',
+    'History compares this week with last week.',
+    'Dates from other years show the year.',
+  ]],
   ['2.0.1', '31 Dec 2026', [
     'Sync now shows how many workouts are in the shared copy, so you can see that both devices match.',
     'The Sync steps now say that a GitHub key can expire, and what to do then.',

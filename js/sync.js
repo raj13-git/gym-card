@@ -6,6 +6,7 @@ const API = 'https://api.github.com/';
 const REPO = 'raj-mode-data';
 const FILE = 'raj-mode.json';
 const EVERY = 20000; // how often to look for changes while the app is open
+const QUIET = 8 * 864e5; // how long sync may go without a good round before the app says so
 const LISTS = { workouts: 'id', food: 'id', weights: 'date', sizes: 'id' };
 const MAPS = ['notes', 'rests'];
 const SINGLES = ['me', 'plans', 'aims', 'coach', 'who'];
@@ -153,7 +154,8 @@ const upload = ({ key, repo }, sha, state, turn) =>
   });
 
 // ===== One round of syncing =====
-// device: read() gives this device's data, tidy(data) lets only good entries in, write(state) saves and shows it
+// device: read() gives this device's data, tidy(data) lets only good entries in, write(state) saves and shows it,
+// changed() is called when sync starts, stops, works or fails
 let device, timer = 0, running = false, again = false, status = '', broken = false;
 let behind = 0;
 
@@ -167,10 +169,22 @@ const typing = () =>
   /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') && !document.hidden;
 
 // only a round that went all the way through may say that everything is in sync
-const finished = (state) =>
-  'In sync. ' + count(state.workouts.length, 'workout') + ' here and in the shared copy. Last checked at ' +
-  new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
-  '.';
+const finished = (state) => {
+  store.set('sync-ok', new Date().toLocaleDateString('en-CA')); // like 2026-12-31
+  return 'In sync. ' + count(state.workouts.length, 'workout') +
+    ' here and in the shared copy. Last checked at ' +
+    new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) +
+    '.';
+};
+// why sync needs the person, or '' when it is off or working
+export function syncTrouble() {
+  if (!syncOn()) return '';
+  if (broken) return status;
+  const ok = store.get('sync-ok', '');
+  return ok && Date.now() - new Date(ok) > QUIET
+    ? 'Nothing has synced for more than a week. ' + (status || '')
+    : '';
+}
 
 async function round() {
   const who = account();
@@ -260,6 +274,7 @@ function drawSync() {
   $('syon').hidden = !on;
   $('systat').textContent = status || 'Checking.';
   $('fsyncs').textContent = !on ? 'Off' : broken ? 'Needs you' : 'On';
+  device.changed();
 }
 
 async function connect() {
@@ -281,6 +296,7 @@ async function connect() {
       );
     }
     localStorage.removeItem('gc-sync-base');
+    localStorage.removeItem('gc-sync-ok');
     store.set('sync', { key, repo: login + '/' + REPO });
   } catch (e) {
     return say(
@@ -297,6 +313,7 @@ async function connect() {
   $('sykey').value = '';
   $('sykey').blur();
   status = '';
+  broken = false;
   drawSync();
   await run();
   say(status.startsWith('In sync') ? 'Sync is on. Do the same on your other device.' : status);
@@ -305,8 +322,10 @@ async function connect() {
 function stop() {
   localStorage.removeItem('gc-sync');
   localStorage.removeItem('gc-sync-base');
+  localStorage.removeItem('gc-sync-ok');
   clearTimeout(timer);
   status = '';
+  broken = false;
   drawSync();
   say('Sync is off here. Your data stays on this device and in ' + REPO + '.');
 }

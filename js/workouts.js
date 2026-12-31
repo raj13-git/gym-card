@@ -139,6 +139,21 @@ export function missed(list, days, now) {
   return null;
 }
 
+// What was done from one day to another. Protein is the average of the days with food,
+// weight is the last weigh-in. Both are 0 when there is nothing to show.
+export function weekSum({ workouts, food, weights }, from, to) {
+  const inside = (x) => x.date >= from && x.date <= to;
+  const trained = workouts.filter(inside), eaten = food.filter(inside);
+  const last = weights.filter(inside).reduce((a, b) => a && a.date > b.date ? a : b, null);
+  return {
+    workouts: trained.length,
+    sets: trained.reduce((sum, w) => sum + sets(w), 0),
+    kg: trained.reduce((sum, w) => sum + vol(w), 0),
+    protein: eaten.reduce((sum, f) => sum + num(f.p), 0) / (new Set(eaten.map((f) => f.date)).size || 1),
+    weight: last?.kg ?? 0,
+  };
+}
+
 // The last day each main muscle was trained.
 export function lastTrained(list) {
   const last = {};

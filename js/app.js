@@ -26,7 +26,7 @@ import {
 import { closePhoto, PARTS, partsText, startFoodPhoto } from './food-photo.js';
 import { drawLibrary, openExercise, startLibrary } from './library.js';
 import { NEWS } from './news.js';
-import { startSync, syncOn, syncSoon } from './sync.js';
+import { startSync, syncOn, syncSoon, syncTrouble } from './sync.js';
 import {
   calendar,
   csv,
@@ -52,6 +52,7 @@ import {
   warmUp,
   weekSets,
   weekStreak,
+  weekSum,
 } from './workouts.js';
 
 // ===== Plans =====
@@ -174,6 +175,28 @@ const db = {
       },
     };
   },
+};
+// removes one entry and offers to put it back in the same place
+const takeOut = (c, id, draw) => {
+  const all = load(c), at = all.findIndex((x) => x[KEY[c]] === id), without = all.filter((_, i) => i !== at);
+  const save = (entries, failed) => {
+    try {
+      put(c, entries);
+    } catch {
+      say(failed);
+      return false;
+    }
+    reload();
+    draw();
+    return true;
+  };
+  if (!save(without, 'Could not remove it. Try again.') || at < 0) return;
+  say('Removed.', () => {
+    const now = load(c);
+    if (now.some((x) => x[KEY[c]] === id)) return;
+    now.splice(at, 0, all[at]);
+    save(now, 'Could not put it back. This phone may be out of storage.');
+  });
 };
 const order = (a) => a.sort((x, y) => x.date < y.date ? 1 : x.date > y.date ? -1 : (y.at || 0) - (x.at || 0));
 const before = (w, n) =>
@@ -1265,6 +1288,7 @@ let items = [];
 const aims = ((a) => ({ tar: num(a?.tar), pt: num(a?.pt), burn: num(a?.burn) }))(store.get('aims', null));
 // watch numbers count for the day they were pasted; after that the plan's estimate is used again
 let watch = store.get('watch', null);
+const GRAMS = [['fp', 'p'], ['fcarb', 'c'], ['ffat', 'f'], ['ffib', 'b']]; // the boxes to type in
 let fday = today();
 const live = () => watch && watch.date === today() && fday === today() ? watch : null;
 function readWatch(t) {
@@ -1360,10 +1384,12 @@ function drawFood() {
     const k = (i.t || '').toLowerCase();
     if (k && !seen.has(k)) seen.set(k, i);
   });
-  const often = [...seen.values()].slice(0, 6);
+  const often = [...seen.values()].filter((i) => !PORTION.test(i.t)).slice(0, 6);
   $('frec').innerHTML = often.map((i) => `<button data-id="${esc(i.id)}">${esc(i.t)}</button>`).join('');
   $('flist').innerHTML = items.filter((i) => i.date === fday).map((i) =>
-    `<div class="ex top"><span>${esc(i.t || 'Food')}, ${holds(i)}</span><button class="x" data-id="${
+    `<div class="ex top"><span>${esc(i.t || 'Food')}, ${
+      holds(i)
+    }</span><button class="x" data-do="edit" data-id="${esc(i.id)}">Edit</button><button class="x" data-id="${
       esc(i.id)
     }">Remove</button></div>`
   ).join('');
@@ -1385,6 +1411,32 @@ function drawFood() {
   if (d) $('fcopy').textContent = 'Same food as ' + nice(d);
   soon();
 }
+// a food that was logged as half or double says so at the end of its name
+const PORTION = / × (½|2)$/, FOODS = ['fwhat', 'fk', ...GRAMS.map(([i]) => i)]; // the boxes of the food form
+let editing = null, portion = null; // the entry being changed, and the usual food that was picked
+function fillFood(f, times = 1) {
+  const part = { 0.5: ' × ½', 2: ' × 2' }[times] ?? '', show = (n) => n ? k1(num(n) * times) : '';
+  $('fwhat').value = str(f.t, 120 - part.length) + part;
+  $('fk').value = show(f.k);
+  GRAMS.forEach(([box, n]) => $(box).value = show(f[n]));
+  if (GRAMS.slice(1).some(([box]) => $(box).value)) $('fmore').open = true;
+  $('fpor').hidden = !portion;
+  for (const b of $('fpor').children) b.setAttribute('aria-pressed', +b.dataset.times === times);
+}
+function clearFood() {
+  editing = portion = null;
+  FOODS.forEach((i) => $(i).value = '');
+  $('fpor').hidden = $('fstay').hidden = true;
+  $('fadd').textContent = 'Add food';
+}
+$('fstay').onclick = clearFood;
+$('fpor').onclick = (e) => {
+  if (portion && e.target.dataset.times) fillFood(portion, +e.target.dataset.times);
+};
+$('fwhat').oninput = () => {
+  portion = null;
+  $('fpor').hidden = true;
+};
 const lastFood = () => items.map((i) => i.date).filter((d) => d < fday).sort().at(-1);
 $('fcopy').onclick = () => {
   const d = lastFood();
@@ -1418,19 +1470,27 @@ $('fcopy').onclick = () => {
     soon();
   };
 });
-const GRAMS = [['fp', 'p'], ['fcarb', 'c'], ['ffat', 'f'], ['ffib', 'b']]; // the boxes to type in
-$('fadd').onclick = async () => {
+$('fadd').onclick = () => {
   const k = num($('fk').value);
   if (!k) return say('Enter the calories.');
   const typed = Object.fromEntries(GRAMS.map(([i, n]) => [n, num($(i).value)]));
   if (k > 10000 || Object.values(typed).some((g) => g > 1000)) {
     return say('Those numbers look too high. Check them.');
   }
-  const f = { id: 'f' + Date.now(), date: fday, t: $('fwhat').value.trim(), k, ...typed };
+  const f = {
+    id: editing?.id ?? 'f' + Date.now(),
+    date: editing?.date ?? fday,
+    t: $('fwhat').value.trim(),
+    k,
+    ...typed,
+  };
   try {
-    await db.doc('food/' + f.id).set(f);
-    if (!items.some((i) => i.id === f.id)) items = [...items, f];
-    ['fwhat', 'fk', ...GRAMS.map(([i]) => i)].forEach((i) => $(i).value = '');
+    const all = load('food'), at = all.findIndex((i) => i.id === f.id);
+    all.splice(at < 0 ? all.length : at, 1, f);
+    put('food', all);
+    items = all;
+    if (editing) say('Changed.');
+    clearFood();
     drawFood();
   } catch {
     say('Could not save that. This phone may be out of storage.');
@@ -1443,26 +1503,30 @@ $('fdate').onchange = () => {
     return say('Pick today or an earlier day.');
   }
   fday = d;
+  if (editing) clearFood();
   drawFood();
 };
 $('frec').onclick = (e) => {
   const i = items.find((x) => x.id === e.target.dataset.id);
   if (!i) return;
-  $('fwhat').value = i.t;
-  $('fk').value = Math.round(i.k);
-  GRAMS.forEach(([box, n]) => $(box).value = Math.round(num(i[n])) || '');
-  say('Filled in. Tap Add food.');
+  portion = i;
+  fillFood(i);
+  say('Filled in. Pick how much, then tap ' + $('fadd').textContent + '.');
 };
-$('flist').onclick = async (e) => {
-  const id = e.target.dataset.id;
-  if (!id) return;
-  try {
-    await db.doc('food/' + id).delete();
-    items = items.filter((i) => i.id !== id);
-    drawFood();
-  } catch {
-    say('Could not remove it. Try again.');
+$('flist').onclick = (e) => {
+  const { id } = e.target.dataset, f = items.find((i) => i.id === id);
+  if (!f) return;
+  if (e.target.dataset.do === 'edit') {
+    clearFood();
+    editing = f;
+    fillFood(f);
+    $('fadd').textContent = 'Save changes';
+    $('fstay').hidden = false;
+    $('fwhat').scrollIntoView({ block: 'center' });
+    return;
   }
+  if (editing?.id === id) clearFood();
+  takeOut('food', id, drawFood);
 };
 // ===== Body weight: one document per day =====
 let kgs = [];
@@ -1544,6 +1608,25 @@ function drawTotals() {
   $('htotal').textContent = 'This month: ' + count(m.workouts, 'workout') + ', ' + fmt(m.kg) +
     ' kg. Since you started: ' + count(list.length, 'workout') + ', ' + fmt(all) + ' kg.';
 }
+function drawWeek() {
+  const now = today(), start = monday(now), end = monday(now);
+  start.setDate(start.getDate() - 7);
+  end.setDate(end.getDate() - 1);
+  const all = { workouts: list, food: items, weights: kgs },
+    a = weekSum(all, iso(monday(now)), now),
+    b = weekSum(all, iso(start), iso(end));
+  $('fweek').hidden = !list.length;
+  $('week').innerHTML = '<tr><td></td><th scope="col">So far</th><th scope="col">Last week</th></tr>' + [
+    ['Workouts', 'workouts', fmt],
+    ['Sets', 'sets', fmt],
+    ['Lifted', 'kg', (n) => fmt(n) + ' kg'],
+    ['Protein a day', 'protein', (n) => fmt(n) + ' g'],
+    ['Body weight', 'weight', (n) => k1(n) + ' kg'],
+  ].map(([name, k, show]) => {
+    const cell = (n) => n || k !== 'protein' && k !== 'weight' ? show(n) : 'Not logged';
+    return `<tr><th scope="row">${name}</th><td>${cell(a[k])}</td><td>${cell(b[k])}</td></tr>`;
+  }).join('');
+}
 $('goals').innerHTML = MUS.map((m) =>
   `<label>${cap(m)}<select data-m="${m}"><option value="0">No target</option>${
     [4, 6, 8, 10, 12, 14, 16, 18, 20].map((n) => `<option value="${n}">${n} sets</option>`).join('')
@@ -1592,6 +1675,7 @@ function drawProg() {
     $(b.dataset.tab).hidden = b.dataset.tab !== tab;
   }
   drawTotals();
+  drawWeek();
   drawMuscles();
   const c = {};
   list.forEach((w) =>
@@ -1674,16 +1758,8 @@ $('csave').onclick = async () => {
     say('Could not save it. This phone may be out of storage.');
   }
 };
-$('clist').onclick = async (e) => {
-  const id = e.target.dataset.id;
-  if (!id) return;
-  try {
-    await db.doc('sizes/' + id).delete();
-    cms = cms.filter((x) => x.id !== id);
-    drawSizes();
-  } catch {
-    say('Could not remove it. Try again.');
-  }
+$('clist').onclick = (e) => {
+  if (e.target.dataset.id) takeOut('sizes', e.target.dataset.id, drawSizes);
 };
 function drawWeight() {
   drawSizes();
@@ -1733,16 +1809,8 @@ $('wsave').onclick = async () => {
     say('Could not save it. This phone may be out of storage.');
   }
 };
-$('wlist').onclick = async (e) => {
-  const id = e.target.dataset.id;
-  if (!id) return;
-  try {
-    await db.doc('weights/' + id).delete();
-    kgs = kgs.filter((w) => w.date !== id);
-    drawWeight();
-  } catch {
-    say('Could not remove it. Try again.');
-  }
+$('wlist').onclick = (e) => {
+  if (e.target.dataset.id) takeOut('weights', e.target.dataset.id, drawWeight);
 };
 let wide = 0;
 new ResizeObserver(() => {
@@ -2020,8 +2088,10 @@ $('sadd').onclick = () => {
   drawSet();
 };
 const due = () => {
-  const b = store.get('backup', '');
-  $('due').hidden = syncOn() || list.filter((w) => w.date > b).length < 12;
+  const b = store.get('backup', ''), trouble = syncTrouble();
+  $('stuck').hidden = !trouble;
+  $('stuckt').textContent = trouble;
+  $('due').hidden = syncOn() && !trouble || list.filter((w) => w.date > b).length < 12;
 };
 $('bout').onclick = async () => {
   const d = {
@@ -2357,6 +2427,7 @@ addEventListener('visibilitychange', () => {
   if (document.hidden || day === today()) return;
   day = today();
   fday = day;
+  if (editing) clearFood();
   $('wday').value = '';
   redraft();
   show();
@@ -2382,7 +2453,7 @@ due();
 show();
 // Ask the browser not to clear the saved data by itself when the device runs low on space.
 if (me) navigator.storage?.persist?.().catch(() => {});
-startSync({ read: readAll, tidy: tidyAll, write: writeAll });
+startSync({ read: readAll, tidy: tidyAll, write: writeAll, changed: due });
 if (
   Object.keys(KEY).some((c) =>
     store.get('damaged-' + c, null) !== null || (() => {

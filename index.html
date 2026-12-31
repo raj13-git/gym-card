@@ -27,6 +27,7 @@
           <a class="link" href="#settings">Settings</a>
         </div>
         <p class="note" id="upd" hidden>Raj Mode was updated. <a class="link" href="#settings" data-open="fnews">See what's new</a></p>
+        <p class="note" id="stuck" hidden><b>Sync needs you.</b> <span id="stuckt"></span> <a class="link" href="#settings" data-open="fsync">Open Sync</a></p>
         <p class="note" id="due" hidden>
           It is time for a backup. If you lose this phone, your workouts go with it. <a class="link" href="#settings" data-open="fback">Back up in Settings</a>
         </p>
@@ -189,6 +190,7 @@
           <input id="fwhat" maxlength="120" placeholder="e.g. 4 eggs, 2 toast">
         </label>
         <div class="rec" id="frec"></div>
+        <div class="rec" id="fpor" role="group" aria-label="How much" hidden><button data-times="0.5">Half</button><button data-times="1">Normal</button><button data-times="2">Double</button></div>
         <div class="row">
           <label>
             Calories
@@ -217,6 +219,7 @@
           </div>
         </details>
         <button class="go" id="fadd">Add food</button>
+        <button class="x" id="fstay" hidden>Cancel, keep it as it was</button>
         <button id="fcopy" hidden></button>
         <div id="flist"></div>
         <p id="favg"></p>
@@ -293,6 +296,10 @@
             <p id="htotal"></p>
             <button id="hmonth">Make a card for the month</button>
           </div>
+          <details class="fold" id="fweek"><summary>This week and last week</summary><div>
+            <table id="week"></table>
+            <p>Weeks start on Monday. Protein is the average of the days you logged food. Body weight is the last weigh-in of the week.</p>
+          </div></details>
           <label>
             Show
             <select id="hfil"></select>

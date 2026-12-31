@@ -21,7 +21,8 @@ const nice = (s) => {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-  });
+    ...(+y !== new Date().getFullYear() && { year: 'numeric' }),
+  }).replace(',', '');
 };
 const store = {
   get(k, d) {
@@ -39,12 +40,22 @@ const store = {
 };
 let mt, said = 0;
 const saidAt = () => said;
-const say = (t) => {
+// undo, when given, puts back what was just removed
+const say = (t, undo) => {
   said = Date.now();
   $('msg').textContent = t;
+  if (undo) {
+    const b = document.createElement('button');
+    b.textContent = 'Undo';
+    b.onclick = () => {
+      $('msg').hidden = true;
+      undo();
+    };
+    $('msg').append(b);
+  }
   $('msg').hidden = false;
   clearTimeout(mt);
-  mt = setTimeout(() => $('msg').hidden = true, Math.max(4500, t.length * 80));
+  mt = setTimeout(() => $('msg').hidden = true, Math.max(undo ? 8000 : 4500, t.length * 80));
 };
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
