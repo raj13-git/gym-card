@@ -1,5 +1,8 @@
 // What's new. On every release, add the newest version at the top. The first entry is the app's version.
 export const NEWS = [
+  ['2.1.1', '1 Jan 2027', [
+    'Fixed the Make a key link in Sync, so the key really lasts a year.',
+  ]],
   ['2.1', '31 Dec 2026', [
     'Log now warns you when sync has stopped, for example because your key ended.',
     'Food: change an entry with Edit. Pick a food you eat often and log half, normal or double.',
